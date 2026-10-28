@@ -1,0 +1,7 @@
+# cppBridge Directives
+
+`<plugin-root>` is this plugin's directory (the parent of `rules/`, `scripts/`, and `skills/`). Resolve it to an absolute path before running a command. Grok sets `$GROK_PLUGIN_ROOT` only for this plugin's hooks.
+
+1. **Directory-First Scope**: Translate entire C/C++ directories/codebases by default via `python3 <plugin-root>/scripts/cpp_bridge_cli.py <dir> [--pybind11 --module-name <name>] --out-dir <out>`. Delegate multi-file porting to `cpp-to-python-architect` (inherits the session model).
+2. **Modernization Standards**: Convert raw pointers (`T*`, `malloc`, `new[]`) to NumPy arrays/slices, C structs/classes to `@dataclass` + `np.dtype`, scalar loops to vectorized NumPy or `@njit(parallel=True)` (`prange` for OpenMP), and Eigen/BLAS/Boost.Math to `numpy.linalg`/`scipy.linalg`/`scipy.special`.
+3. **Closed-Loop Verification**: Verify numerical equivalence ($L_2 < 10^{-12}$) against C/C++ reference outputs via `<plugin-root>/scripts/cpp_python_verifier.py --ref REF --test TEST`. Claim equivalence only when the verifier exits 0, and quote its exit status and error norms; `--self-test` checks the verifier itself, not a translation, exit status 2 means nothing was compared, and exit status 3 means the verdict was withheld because the tolerance was loosened after a failure on unchanged files. Before saying equivalent, `scripts/verification_evidence.py fresh --subject <test output>` must exit 0.

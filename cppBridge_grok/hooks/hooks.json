@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"Plugin root for cppBridge (<plugin-root> below): ${GROK_PLUGIN_ROOT}\"; cat \"${GROK_PLUGIN_ROOT}/rules/directives.md\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

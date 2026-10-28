@@ -1,0 +1,29 @@
+{
+  "name": "theoryextractor",
+  "version": "0.5.0",
+  "description": "Universal polyglot scientific reverse-engineering engine for extracting formal continuous mathematical equations (LaTeX), physical regimes, coordinate frames, discrete stencil differential operators, conserved Noether invariants, and canonical literature provenance from code across 8 languages (Python, Fortran, C/C++, CUDA/HIP, Julia, MATLAB/Octave, Rust, R). Features automated research paper manuscript generation (PDF) and codebase-wide theory scanning.",
+  "author": {
+    "name": "scienceStack Scientific Team"
+  },
+  "homepage": "https://github.com/seoym3919/sciencePlugins_grok",
+  "repository": "https://github.com/seoym3919/sciencePlugins_grok",
+  "license": "MIT",
+  "keywords": [
+    "theory-reverse-engineering",
+    "polyglot-parser",
+    "equation-decompiler",
+    "governing-equations",
+    "stencil-analysis",
+    "physical-constants",
+    "buckingham-pi",
+    "symplectic-integrators",
+    "manuscript-generator",
+    "equation-symbol-check",
+    "geometry-figures",
+    "codebase-theory-scanner",
+    "scientific-computing",
+    "astronomy",
+    "physics-models",
+    "grok"
+  ]
+}

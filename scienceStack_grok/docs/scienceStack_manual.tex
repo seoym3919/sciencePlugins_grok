@@ -1,0 +1,382 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{geometry}
+\geometry{margin=1in, headheight=14pt}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+
+% Color definitions
+\definecolor{primarynavy}{RGB}{11, 37, 69}
+\definecolor{secondaryblue}{RGB}{19, 64, 116}
+\definecolor{accentteal}{RGB}{17, 94, 89}
+\definecolor{codegray}{RGB}{245, 247, 250}
+\definecolor{codeframe}{RGB}{203, 213, 225}
+\definecolor{textdark}{RGB}{15, 23, 42}
+\definecolor{alertred}{RGB}{185, 28, 28}
+\definecolor{successgreen}{RGB}{21, 128, 61}
+
+% Hyperref configuration
+\hypersetup{
+    colorlinks=true,
+    linkcolor=secondaryblue,
+    citecolor=accentteal,
+    urlcolor=secondaryblue,
+    pdfauthor={scienceStack Engineering Group},
+    pdftitle={scienceStack: Rigorous Scientific Engineering Workflows for Grok},
+    pdfsubject={Scientific Computing, Autonomous AI Agents, Equation Verification},
+    pdfkeywords={Grok, scienceStack, numerical stability, equation provenance, golden benchmarks}
+}
+
+% Code Listing configuration
+\lstset{
+    backgroundcolor=\color{codegray},
+    basicstyle=\small\ttfamily\color{textdark},
+    breaklines=true,
+    breakatwhitespace=true,
+    frame=single,
+    rulecolor=\color{codeframe},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=8pt,
+    captionpos=b,
+    keywordstyle=\color{secondaryblue}\bfseries,
+    commentstyle=\color{accentteal}\itshape,
+    stringstyle=\color{alertred},
+    showstringspaces=false,
+    tabsize=2
+}
+
+% Page styling
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{secondaryblue}\textsf{\nouppercase{\leftmark}}}
+\fancyhead[R]{\small\color{secondaryblue}\textsf{scienceStack Manual (v0.15.29)}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+% Section title formats
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{primarynavy}}{\chaptertitlename\ \thechapter}{16pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{primarynavy}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{secondaryblue}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{accentteal}}{\thesubsubsection}{1em}{}
+
+% Custom tcolorbox environments
+\newtcolorbox{principlebox}[1]{
+    colback=accentteal!5!white,
+    colframe=accentteal,
+    fonttitle=\bfseries\sffamily,
+    title={Scientific Principle: #1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=4mm},
+    boxed title style={colback=accentteal},
+    sharp corners,
+    boxrule=1pt,
+    top=8pt,
+    bottom=8pt
+}
+
+\newtcolorbox{directivebox}[1]{
+    colback=primarynavy!5!white,
+    colframe=primarynavy,
+    fonttitle=\bfseries\sffamily,
+    title={Runtime Directive: #1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=4mm},
+    boxed title style={colback=primarynavy},
+    sharp corners,
+    boxrule=1pt,
+    top=8pt,
+    bottom=8pt
+}
+
+\newtcolorbox{warningbox}[1]{
+    colback=alertred!5!white,
+    colframe=alertred,
+    fonttitle=\bfseries\sffamily,
+    title={Numerical Safety Alert: #1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=4mm},
+    boxed title style={colback=alertred},
+    sharp corners,
+    boxrule=1pt,
+    top=8pt,
+    bottom=8pt
+}
+
+\newtcolorbox{notebox}[1]{
+    colback=secondaryblue!5!white,
+    colframe=secondaryblue,
+    fonttitle=\bfseries\sffamily,
+    title={Architectural Note: #1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=4mm},
+    boxed title style={colback=secondaryblue},
+    sharp corners,
+    boxrule=1pt,
+    top=8pt,
+    bottom=8pt
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Huge \bfseries \color{primarynavy} scienceStack}\\[0.4cm]
+    {\Large \bfseries \color{secondaryblue} Rigorous Scientific Engineering Workflows}\\[0.2cm]
+    {\large \textsf{Operational Manual for the Grok Plugin}}\\[1.5cm]
+    \rule{\linewidth}{1.5pt}\\[0.6cm]
+    {\large \textbf{Plugin Specification \& Operational Guide}}\\[0.2cm]
+    {\normalsize Version 0.21.1}\\[0.6cm]
+    \rule{\linewidth}{1.5pt}\\[2.5cm]
+    \begin{minipage}{0.48\textwidth}
+        \begin{flushleft} \large
+            \textbf{Components:}\\
+            9 Skills\\
+            6 Playbooks, 6 Principles\\
+            2 Subagents\\
+            1 Pre-Tool Safety Hook\\
+            1 Session Directive File
+        \end{flushleft}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \begin{flushright} \large
+            \textbf{Domains:}\\
+            PDEs, CFD, orbital mechanics\\
+            Stiff ODE kinetics\\
+            Numerical linear algebra
+        \end{flushright}
+    \end{minipage}
+    \vfill
+    {\small \textsf{Adapted from the \texttt{pstack} architecture by Lauren Tan (poteto) at Cursor.}\\
+    \textsf{Specialized for equation provenance, dimensional analysis and numerical verification.}}\\[0.8cm]
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+
+\section*{Executive Summary}
+\addcontentsline{toc}{chapter}{Executive Summary}
+
+Generated code that satisfies local tests can still be wrong in the ways that matter to computational science: a flipped sign in a diffusion operator, an off-by-one in a stencil, an explicit matrix inverse that squares the condition number. \textbf{scienceStack} packages a small set of enforceable rules, workflows and tools for Grok that target exactly these failures. It is organized around six principles:
+\begin{enumerate}[itemsep=2pt]
+    \item \textbf{Equation provenance}: every implemented formula carries its continuous LaTeX form, a literature citation, units and sign conventions.
+    \item \textbf{Dimensional discipline}: both sides of every equation have the same dimensions; arguments of transcendental functions are dimensionless.
+    \item \textbf{Numerical stability first}: no explicit inversion, guarded denominators, \texttt{log1p}/\texttt{expm1} for small arguments.
+    \item \textbf{Conservation laws}: Hamiltonian systems use symplectic integrators; energy, momentum and angular momentum are tracked in tests.
+    \item \textbf{Physics-modular architecture}: pure physical laws live in stateless modules, decoupled from time steppers, meshes and I/O.
+    \item \textbf{Analytical limits and manufactured solutions}: solvers are verified against closed-form solutions or the Method of Manufactured Solutions with explicit error norms.
+\end{enumerate}
+
+\newpage
+\pagenumbering{arabic}
+
+\chapter{Installation and How to Use}
+
+\section{Installing the Plugin}
+The plugin is a Grok plugin; its manifest is \texttt{.claude-plugin/plugin.json}.
+\begin{lstlisting}[language=bash]
+# 1. Validate the manifest and components
+grok plugin validate /home/seo3919/AI_skills/scienceStack_grok
+
+# 2. Start Grok with the plugin loaded (this session)
+grok plugin install /home/seo3919/AI_skills/scienceStack_grok
+
+# Or install it from the local `science-plugins` marketplace
+grok plugin marketplace add /home/seo3919/AI_skills
+grok plugin install sciencestack@science-plugins
+\end{lstlisting}
+Inside a session, \texttt{/plugin} lists the loaded components and \texttt{/reload-plugins} reloads them after an edit.
+
+\section{Skills}
+Skills are namespaced by the plugin name.
+\begin{itemize}[itemsep=2pt]
+    \item \texttt{/sciencestack:science-mode <task>}: master workflow. Selects exactly one of six playbooks and enforces the six principles. User-invoked.
+    \item \texttt{/sciencestack:setup-sciencestack}: writes per-role model choices to \texttt{\textasciitilde/.claude/rules/scstack-models.md}. User-invoked.
+    \item \texttt{astronomy-computing}: Kepler solvers, symplectic N-body dynamics, SO(3) coordinate frames. Claude may load it automatically.
+    \item \texttt{accelerated-scientific-computing}: memory layout, SIMD vectorization and precision guards. Claude may load it automatically.
+    \item \texttt{check-against-reference}: runs the user's solver on Kepler's equation, Lane-Emden, the Sod shock tube or Robertson kinetics, or compares its output with golden data, through \texttt{scripts/check\_against\_reference.py}. The script decides (exit status 0 pass, 1 fail, 2 nothing checked, 3 verdict withheld or manifest weakened); \texttt{convergence-ode} and \texttt{convergence-bvp} measure the observed order of convergence (errors at $N, 2N, 4N, \dots$, the two finest resolved pairwise orders must reach the claimed \texttt{--order} minus a margin, roundoff-level errors are discarded and too few resolved levels is a failure) against problems with exact solutions; \texttt{--repeat} calls the solver several times on each input and fails if the answers differ; every run is appended to a hash-chained evidence log bound to the SHA-256 of the solver; a tolerance loosened after a failure on unchanged files is withheld unless justified; \texttt{run-manifest} re-runs a committed \texttt{reference-checks.json} and, against a git baseline, refuses removed checks and raised tolerances without an approved reason; benchmarks whose error depends on the solver's discretisation have no default tolerance, so \texttt{--tol} is required, and a tolerance finer than the reference can resolve is refused. Claude may load it automatically.
+    \item \texttt{run-tests}: runs unittest or pytest through \texttt{scripts/run\_tests.py}, takes the counts from the framework (not from console text), fails when nothing ran or everything was skipped, and records the result bound to a SHA-256 of every tracked and untracked-not-ignored file; \texttt{run\_tests.py fresh} exits 0 only if the latest run passed on exactly the current files.
+    \item \texttt{test-ratchet}: \texttt{scripts/test\_ratchet.py --baseline-ref REF} parses both versions of every test file and exits 3 on an unapproved looser tolerance (including a library default taking over), removed test, fewer assertions, new skip or xfail, or fewer parametrize cases; approvals with a reason go in \texttt{test-ratchet-approvals.json}.
+    \item \texttt{numerical-stability-audit} also runs \texttt{audit\_numerical\_ast.py}, which warns about draws from an unseeded global random state, generators created without a seed, clock-, process-id- or entropy-derived seeds, and unseedable sources.
+    \item \texttt{numerical-stability-audit}, \texttt{precision-audit}, \texttt{scientific-equation-verifier}, \texttt{golden-dataset-benchmark}, \texttt{benchmark-checklist}: audit and verification skills that Claude loads when the task matches their description; each can also be run explicitly.
+\end{itemize}
+
+\section{Session Directives}
+At session start a hook injects \texttt{rules/directives.md} (about 250 tokens): the four core directives (provenance, stability, symplectic integration, modularity) and the location of the plugin scripts. To turn this off, remove the \texttt{SessionStart} entry from \texttt{hooks/hooks.json}.
+
+\chapter{Architecture}
+
+\section{Subagents and Models}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Agent} & \textbf{Model} & \textbf{Tools} & \textbf{Role} \\
+\midrule
+\texttt{science-master} & \texttt{sonnet} & all (background) & kernels, MMS tests, refactors, benchmark runners \\
+\texttt{theory-reviewer} & \texttt{opus} & Read, Grep, Glob, Bash & line-by-line audit of equations, signs, index order, invariants \\
+\bottomrule
+\end{tabular}
+\caption{Subagents. \texttt{theory-reviewer} cannot edit files.}
+\end{table}
+\texttt{/sciencestack:science-mode} spawns them with the Agent tool (\texttt{subagent\_type: "sciencestack:science-master"}). If \texttt{\textasciitilde/.claude/rules/scstack-models.md} exists, the model it assigns to a role overrides the default through the Agent tool's \texttt{model} parameter.
+
+\section{Where Things Live}
+\begin{lstlisting}[language=bash]
+.claude-plugin/plugin.json      manifest
+hooks/hooks.json                SessionStart directives + PreToolUse safety gate
+rules/directives.md             injected at session start
+agents/                         science-master, theory-reviewer
+references/                     compact delegate principles (read by science-master)
+skills/science-mode/            playbooks/ (6) and principles/ (6)
+scripts/                        hook, AST auditor, MMS and Jacobian generators
+benchmarks/                     analytic reference solvers
+tests/                          unit tests
+\end{lstlisting}
+
+\chapter{The Six Principles}
+
+\begin{principlebox}{Equation Provenance}
+Document the governing equation in the docstring, for example
+\[ \frac{\partial u}{\partial t} = \alpha \nabla^2 u \quad [\mathrm{SI}], \]
+with its literature source, coordinate system and sign convention. The AST auditor reports scientific functions whose docstring has no LaTeX equation.
+\end{principlebox}
+
+\begin{principlebox}{Dimensional Discipline}
+For every equation $[\mathrm{LHS}] = [\mathrm{RHS}]$. Arguments of $\exp$, $\ln$, $\sin$ must be dimensionless. Non-dimensionalize coupled systems with characteristic scales.
+\end{principlebox}
+
+\begin{principlebox}{Numerical Stability First}
+For a linear system $A\mathbf{x}=\mathbf{b}$ the relative error obeys
+\[ \frac{\|\delta \mathbf{x}\|}{\|\mathbf{x}\|} \;\lesssim\; \kappa(A)\left(\frac{\|\delta A\|}{\|A\|}+\frac{\|\delta \mathbf{b}\|}{\|\mathbf{b}\|}\right). \]
+Use \texttt{solve(A, b)} or a factorization rather than forming $A^{-1}$. Replace $\ln(1+x)$ by \texttt{log1p}, $e^x-1$ by \texttt{expm1}, $1-\cos x$ by $2\sin^2(x/2)$.
+\end{principlebox}
+
+\begin{principlebox}{Conservation Laws}
+Hamiltonian systems $H(\mathbf{q},\mathbf{p})$ use symplectic integrators (kick-drift-kick leapfrog, Yoshida splitting), which conserve a nearby shadow Hamiltonian $\widetilde H = H + O(\tau^2)$ and show no secular energy drift. Track $E(t)$, $\mathbf{P}(t)$, $\mathbf{L}(t)$ in tests with an explicit tolerance. Explicit Runge--Kutta is not used for long-term orbit integration.
+\end{principlebox}
+
+\begin{principlebox}{Physics-Modular Architecture}
+Forces, equations of state and rate equations are pure, stateless functions in a \texttt{physics/} module that other solvers can import without a time stepper, mesh or I/O.
+\end{principlebox}
+
+\begin{principlebox}{Analytical Limits and MMS}
+For a differential operator $\mathcal{L}$, choose a smooth $u_{\mathrm{mms}}$, compute $f=\mathcal{L}[u_{\mathrm{mms}}]$ symbolically, solve $\mathcal{L}[u]=f$ numerically and check that the error norm falls with the expected order $p$ under grid refinement:
+\[ p_{\mathrm{obs}} = \frac{\ln(e_h/e_{h/2})}{\ln 2}. \]
+\end{principlebox}
+
+\chapter{Playbooks}
+\texttt{/sciencestack:science-mode} reads only the playbook that matches the task.
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lp{10cm}}
+\toprule
+\textbf{Playbook} & \textbf{Purpose} \\
+\midrule
+\texttt{equation-implementation} & Turn a published equation into verified code with LaTeX docstrings, dimension checks and limit tests. \\
+\texttt{numerical-verification} & Truncation-error order, grid-refinement convergence, conservation stability. \\
+\texttt{perf-issue} & Profile and remove a bottleneck while asserting $L_2$ parity with the previous output. \\
+\texttt{hillclimb} & Iterate against a quantitative target: one change, one measurement, keep or revert, with a decision log. \\
+\texttt{bug-fix} & Reproduce on a minimal analytic case, find the root cause by evidence, failing test first. \\
+\texttt{refactoring} & Pin behavior with a characterization test, then restructure into stateless physics modules. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Safety Hook and Tools}
+
+\section{PreToolUse Safety Gate}
+\texttt{scripts/hook\_pre\_tool\_guard.py} runs before \texttt{Write}, \texttt{Edit}, \texttt{MultiEdit} and \texttt{Bash} calls and denies proposed code that contains one of three hazards:
+\begin{enumerate}[itemsep=2pt]
+    \item \textbf{Explicit matrix inversion}: \texttt{numpy.linalg.inv}, \texttt{scipy.linalg.inv}, \texttt{torch.linalg.inv}, \texttt{torch.inverse}, and the JAX/CuPy/SciPy-sparse equivalents. Names are resolved through imports, so \texttt{import scipy.linalg as la; la.inv(A)} and \texttt{from numpy.linalg import inv; inv(A)} are caught, while an unrelated function called \texttt{inv} is not.
+    \item \textbf{Truncated $\pi$}: the literals \texttt{3.14159} and \texttt{3.1416}.
+    \item \textbf{Mutable NumPy default argument}: \texttt{def f(x=np.zeros(3))}.
+\end{enumerate}
+Comments, docstrings and strings are parsed away by the AST and never trigger the gate. For an \texttt{Edit}, the imports of the file already on disk are used. Text that does not parse (a partial snippet) falls back to a conservative pattern match on comment-stripped text. \texttt{Bash} is checked best-effort: only when the command both writes to a scientific source file and contains an inversion call. The hook fails open on any internal error. Files named \texttt{hook\_pre\_tool\_guard}, \texttt{audit\_numerical\_ast} or \texttt{inversion\_detect} may name the patterns on purpose.
+
+\section{Building both sides of a comparison}
+A manifest \texttt{compare} check can produce its reference and/or its test output by running programs instead of trusting committed files: \texttt{ref\_from} and \texttt{test\_from} give argument lists (never a shell; \texttt{\{work\}} and \texttt{\{repo\}} are substituted; \texttt{LC\_ALL=C}; a timeout per step), the output (\texttt{stdout} or a file in the work directory), and \texttt{pinned}, the SHA-256 of every source and input the numbers come from. A pinned file that changed fails the check before anything runs. For \texttt{ref\_from} the committed reference must reproduce the rebuilt numbers within \texttt{reproduce\_rtol} and \texttt{reproduce\_atol}, stated separately because compilers and flags do not agree bit for bit, and the rebuilt reference is what is compared. \texttt{run-manifest --refresh-reference ID} rewrites the committed reference from its recipe for a person to review. Evidence is bound to the pinned files, and the ratchet treats a changed recipe as a changed reference. The steps are commands run with the caller's privileges: run only a manifest you trust, and do not run it in CI for pull requests from untrusted forks.
+
+\section{Verification hooks}
+In a git project that already uses scienceStack verification (it contains \texttt{reference-checks.json}, \texttt{test-ratchet-approvals.json} or a \texttt{.verification/} directory) three more hooks act; elsewhere they do nothing. \texttt{scripts/hook\_test\_guard.py} (PreToolUse) compares a test file as it would be after an \texttt{Edit}, \texttt{Write} or \texttt{MultiEdit} with the file now, using the same comparison as \texttt{test\_ratchet.py}, and asks the person if a test would be weakened (in \texttt{auto} and \texttt{bypassPermissions} modes, where Grok answers an ask itself, it denies instead and the reason names the way forward: make the change yourself, record an exception in the approvals file, or set \texttt{SCIENCESTACK\_HOOKS=off}; a missing or unknown \texttt{permission\_mode} keeps the ask); it also asks before changes to the manifest that raise a tolerance, remove a check or add an \texttt{approved\_relaxation}, to the approvals file, to golden files named in the manifest and to \texttt{.verification/}, and, best effort, before a shell command that writes to such a file. \texttt{scripts/hook\_record\_edit.py} (PostToolUse) records the project files this session changed; \texttt{scripts/hook\_stop\_gate.py} (Stop) then checks the evidence log and blocks once if an edited solver or compared output has no fresh passing check, a recorded test run is stale, or edited test files have no fresh ratchet run. It never blocks inside its own continuation (\texttt{stop\_hook\_active}) or while background tasks are pending, and raises each situation once.
+
+All of them fail closed: a crash or invalid output produces a prompt (or one block) showing the error, and the file-edit entries in \texttt{hooks/hooks.json} set \texttt{"onFailure": "block"} (Grok 2.1.295 or later). \texttt{SCIENCESTACK\_HOOKS=off} in the environment of Grok is the person's escape hatch for the new hooks. They cannot see edits made through other programs, and the stop gate cannot see a claim made without an edit; \texttt{test\_ratchet.py} and CI do not depend on hooks.
+
+\begin{warningbox}{Limits}
+The gate cannot see an inversion built dynamically (\texttt{getattr}), \texttt{np.matrix} objects used through \texttt{.I}, or code written by a program that Claude launches. It is a safety net, not a proof of numerical soundness.
+\end{warningbox}
+
+\section{AST Auditor}
+\texttt{python3 scripts/audit\_numerical\_ast.py <file|dir> [--strict] [--json]} reports:
+\texttt{BAN\_MATRIX\_INV} (error); \texttt{CANCELLATION\_LOG1P}, \texttt{CANCELLATION\_EXPM1}, \texttt{CANCELLATION\_ONE\_MINUS\_COS}, \texttt{PRECISION\_FLOAT32}, \texttt{TRUNCATED\_PI}, \texttt{MUTABLE\_ARRAY\_DEFAULT} (warnings); \texttt{MISSING\_LATEX\_PROVENANCE} (info). The exit code is 1 on errors, or on any finding with \texttt{--strict}.
+
+\section{MMS and Jacobian Generators}
+\begin{lstlisting}[language=bash]
+python3 scripts/mms_generator.py --exact "sin(pi*x)*exp(-t)" \
+    --operator "diff(u, t) - alpha*diff(u, x, 2)" --params "alpha=0.1" --output fixture.py
+python3 scripts/derive_jacobian.py --vars "x,y" --eqs "x**2 + y, sin(x)*y"
+\end{lstlisting}
+For $u=e^{-t}\sin\pi x$ and $\mathcal L[u]=u_t-\alpha u_{xx}$ the generator derives the forcing
+\[ f(x,t) = (\alpha\pi^2-1)\,e^{-t}\sin\pi x, \]
+and writes a fixture whose convergence test is a skipped template until a solver is connected. The Jacobian generator emits \texttt{compute\_jacobian(\_state)} and the symbolic entries.
+
+\section{Reference Benchmarks}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{4.6cm}p{6cm}p{3.6cm}}
+\toprule
+\textbf{Script} & \textbf{Reference} & \textbf{Source} \\
+\midrule
+\texttt{cfd/exact\_riemann.py} & Sod star state $p_*=0.30313$, $u_*=0.92745$ ($\gamma=1.4$) & Toro (2009), Table 4.1 \\
+\texttt{astronomy/lane\_emden\_solver.py} & $\xi_1=\pi$ for $n=1$; $3.65375$ for $n=1.5$; $6.89685$ for $n=3$ & standard polytrope values \\
+\texttt{astronomy/kepler\_solver.py} & conserved $E$ and $\mathbf L$ & analytic invariants \\
+\texttt{astronomy/symplectic\_nbody.py} & bounded energy error, conserved $\mathbf P$, $\mathbf L$ & symplectic structure \\
+\texttt{astronomy/coordinate\_transforms.py} & $R^TR=I$, $\det R=1$ & SO(3) \\
+\texttt{kinetics/robertson\_reference.py} & $y_1+y_2+y_3=1$ & mass conservation \\
+\bottomrule
+\end{tabular}
+\caption{Benchmarks and what each is checked against.}
+\end{table}
+
+\chapter{Testing}
+\begin{lstlisting}[language=bash]
+python3 -B -m unittest discover -s tests -v
+\end{lstlisting}
+The tests cover the safety hook (including the cases a substring match gets wrong), the AST auditor, the MMS and Jacobian generators (the Jacobian is compared with central finite differences), the reference benchmarks, and the consistency of the documentation: every script flag written in a skill, agent or README exists, and no playbook points at a skill that does not ship. Tolerances are stated next to each expectation in the test sources.
+
+\chapter*{Recommended Literature \& References}
+\addcontentsline{toc}{chapter}{Recommended Literature \& References}
+\begin{enumerate}[itemsep=6pt]
+    \item Trefethen, L. N., \& Bau III, D. (1997). \textit{Numerical Linear Algebra}. SIAM.
+    \item Golub, G. H., \& Van Loan, C. F. (2013). \textit{Matrix Computations}, 4th ed. Johns Hopkins University Press.
+    \item Higham, N. J. (2002). \textit{Accuracy and Stability of Numerical Algorithms}, 2nd ed. SIAM.
+    \item Hairer, E., Lubich, C., \& Wanner, G. (2006). \textit{Geometric Numerical Integration}, 2nd ed. Springer.
+    \item Roache, P. J. (2009). \textit{Fundamentals of Verification and Validation}. Hermosa Publishers.
+    \item Salari, K., \& Knupp, P. (2000). \textit{Code Verification by the Method of Manufactured Solutions}. Sandia National Laboratories, SAND2000-1444.
+    \item Toro, E. F. (2009). \textit{Riemann Solvers and Numerical Methods for Fluid Dynamics}, 3rd ed. Springer.
+    \item Hairer, E., \& Wanner, G. (1996). \textit{Solving Ordinary Differential Equations II}, 2nd ed. Springer.
+\end{enumerate}
+
+\end{document}

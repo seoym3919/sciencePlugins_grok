@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect x="12" y="12" width="104" height="104" rx="22" fill="#0F172A" stroke="#38BDF8" stroke-width="4"/>
+  <text x="64" y="56" font-family="serif" font-size="30" font-style="italic" font-weight="bold" fill="#38BDF8" text-anchor="middle">∇²ψ</text>
+  <path d="M28 76 H100" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="64" y="100" font-family="monospace" font-size="18" font-weight="bold" fill="#F8FAFC" text-anchor="middle">THEORY</text>
+</svg>

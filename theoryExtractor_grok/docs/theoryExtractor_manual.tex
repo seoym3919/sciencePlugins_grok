@@ -1,0 +1,600 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{cite}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue!80!black}\bfseries,
+    commentstyle=\color{green!50!black}\itshape,
+    stringstyle=\color{red!70!black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{gray!5},
+    frame=single,
+    framerule=0.5pt,
+    tabsize=2,
+    breaklines=true,
+    breakatwhitespace=true,
+    showstringspaces=false
+}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{lemma}{Lemma}[section]
+
+\title{\textbf{theoryExtractor: Theoretical Reverse Engineering, Continuous Operator Recovery, and Geometric Invariant Verification in Scientific Software}\\[0.5ex]
+\large A Mathematical and Algorithmic Reference Manual}
+
+\author{\textbf{scienceStack Scientific Team}\\
+\texttt{https://github.com/seoym3919/theoryExtractor\_claude}}
+
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Decades of computational physics and astrophysics software exist in legacy Fortran, C/C++, and unannotated Python. In this software, continuous governing partial differential equations, physical units, and Hamiltonian conservation invariants are buried under discrete indexing loops, magic floating-point literals, and monolithic architectures---a state known as \emph{theoretical amnesia}. This manual presents the mathematical theory and software algorithms behind \textbf{theoryExtractor}, a specialized reverse-engineering system for computational science. We formulate: (i) symbolic Taylor-series decompilation of 1D/2D and curvilinear finite-difference stencils into continuous differential operators with asymptotic truncation orders and dissipation/dispersion metrics; (ii) rational null-space computation of the Buckingham $\Pi$-theorem over the fundamental dimensional basis $[M, L, T, \Theta, I]$; (iii) Baker-Campbell-Hausdorff (BCH) expansion of symplectic operator splittings to deduce exact conserved Shadow Hamiltonians $\widetilde{H}$; (iv) lexical ingestion of legacy Fortran 77/90 and C/C++ kernels; and (v) closed-loop round-trip numerical verification guaranteeing that refactored modular physics matches legacy output to machine precision ($L_2 < 10^{-12}$).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Installation and How to Use}
+% =============================================================================
+
+\subsection{Installation and System Requirements}
+The \texttt{theoryExtractor} plugin is a Grok plugin (manifest at \texttt{.claude-plugin/plugin.json}). It requires Python 3.9+ with standard scientific libraries (\texttt{numpy}, \texttt{scipy}, and optionally \texttt{sympy} and \texttt{pdflatex}).
+
+To validate the plugin and load it in Grok:
+\begin{lstlisting}[language=bash]
+# 1. Validate the manifest and components
+grok plugin validate /home/seo3919/AI_skills/theoryExtractor_grok
+
+# 2. Start Grok with the plugin loaded (this session)
+grok plugin install /home/seo3919/AI_skills/theoryExtractor_grok
+\end{lstlisting}
+
+Skills are namespaced by plugin (for example \texttt{/theoryextractor:reverse-theory}); \texttt{/plugin} lists the loaded components.
+
+The plugin's directives and skill descriptions are loaded into every session in which it is enabled, so install it per project rather than for the user: in a repository that needs it, run \texttt{grok plugin install theoryextractor@<marketplace> --scope project}.
+
+\subsection{How to Use: Grok Slash Commands}
+Within a Grok session, users interact with \texttt{theoryExtractor} through dedicated slash commands targeting directories, whole repositories, or modules:
+\begin{itemize}
+    \item \texttt{/theoryextractor:reverse-theory [directory]}: \textbf{Master codebase-wide command}. Recursively scans the target directory (default: current workspace \texttt{.}), groups code into physical subsystems, deduces continuous governing equations across modules, and synthesizes \texttt{CODEBASE\_THEORY\_SPEC.md}.
+    \item \texttt{/theoryextractor:scan-codebase-theory [directory]}: Analyzes multi-file codebases and generates a unified mathematical specification.
+    \item \texttt{/theoryextractor:deduce-equation [path]}: Deduces continuous governing equations in formal \LaTeX\ across 34+ physical systems.
+    \item \texttt{/theoryextractor:decompile-stencil [path]}: Performs Taylor expansions on finite-difference update loops to compute continuous operators and $\mathcal{O}(\Delta x^p)$ truncation error.
+    \item \texttt{/theoryextractor:identify-constants [path]}: Audits numerical literals and ratios against 150+ CODATA 2022 and IAU 2015 fundamental constants across files.
+    \item \texttt{/theoryextractor:buckingham-pi [path]}: Computes the global dimensionless invariant null spaces ($Re, Ma, CFL, Ro$) across all variables in the codebase.
+    \item \texttt{/theoryextractor:decompile-symplectic [path]}: Classifies time steppers and derives conserved Baker-Campbell-Hausdorff Shadow Hamiltonians $\widetilde{H}$.
+    \item \texttt{/theoryextractor:generate-theory-manuscript [directory]}: Authors a camera-ready codebase-wide academic research monograph and compiles it to PDF via \texttt{pdflatex}.
+    \item \texttt{/theoryextractor:reconstruct-docstrings [directory]}: Injects publication-grade \LaTeX\ docstrings throughout all source files in the directory in-place.
+\end{itemize}
+
+\subsection{Subagent Delegation}
+Complex tasks are automatically routed to the specialized reverse-engineering subagent:
+\begin{itemize}
+    \item \textbf{\texttt{theory-extractor}} (\texttt{model: opus}): High-reasoning lead theoretical coordinator. Traverses directories, connects cross-module physics, performs symbolic Taylor stencil expansions and CODATA/IAU constant matching, and synthesizes whole-codebase mathematical specifications.
+\end{itemize}
+
+\subsection{How to Use: Standalone Command-Line Execution}
+For offline environments or zero-token local processing, all algorithms operate via direct Python CLI commands:
+\begin{lstlisting}[language=bash]
+# 1. Reverse engineer entire codebase directory (generates CODEBASE_THEORY_SPEC.md)
+python3 scripts/reverse_theory_cli.py /path/to/codebase
+
+# 2. Codebase-wide reverse engineering with domain hints and PDF manuscript
+python3 scripts/reverse_theory_cli.py /path/to/codebase \
+  --domain "Astrophysics" \
+  --prior "Galactic N-body dynamics with Plummer softening" \
+  --manuscript
+
+# 3. Recursively enrich all source files in codebase with LaTeX docstrings in-place
+python3 scripts/reverse_theory_cli.py /path/to/codebase --reconstruct
+
+# 4. Reverse engineer a specific isolated source file
+python3 scripts/reverse_theory_cli.py simulation.cu --out theory_report.md
+
+# 5. Calculate Earthshine and optomechanical stray light in LEO
+python3 scripts/earthshine_straylight_calculator.py --altitude 550 --phase 30 --off-axis 45
+
+# 6. Run full 7-subsystem self-test suite
+python3 scripts/reverse_theory_cli.py --self-test
+\end{lstlisting}
+
+% =============================================================================
+\section{The ``Lost Theory'' Crisis and Theoretical Foundations}
+% =============================================================================
+
+Scientific computing is founded on continuous mathematical models: conservation of mass, momentum, and energy; Maxwell's electrodynamics; and Einsteinian or Newtonian gravitation. Yet, when implemented in computer code, continuous operators are discretized onto finite grids or particle ensembles:
+\begin{equation}
+    \frac{\partial u}{\partial t} + \nabla \cdot \mathbf{F}(u) = \mathcal{D}(u) \quad \longrightarrow \quad u_i^{n+1} = u_i^n - \frac{\Delta t}{\Delta x}\left( \hat{F}_{i+1/2} - \hat{F}_{i-1/2} \right).
+\end{equation}
+
+Over decades of software evolution, production codes undergo substantial erosion of theoretical documentation:
+\begin{enumerate}
+    \item \textbf{Loss of Continuous Equations}: Subroutines execute discrete updates without stating the underlying continuous partial differential equations (PDEs) or ordinary differential equations (ODEs).
+    \item \textbf{Magic Physical Constants}: Crucial physical constants (e.g., $G = 6.6743 \times 10^{-11}\,\mathrm{m^3\,kg^{-1}\,s^{-2}}$, $c = 2.9979 \times 10^8\,\mathrm{m\,s^{-1}}$, or diatomic $\gamma = 1.4$) are hard-coded as anonymous floating-point literals.
+    \item \textbf{Concealed Coordinate Frames}: Code indexing frequently obscures the active metric tensor (Cartesian vs. Cylindrical $(R, \phi, z)$ vs. Spherical Polar $(r, \theta, \phi)$).
+    \item \textbf{Unstated Symplectic Invariants}: Orbit propagators omit references to whether they preserve phase-space 2-forms $\mathrm{d}\mathbf{q} \wedge \mathrm{d}\mathbf{p}$ or induce secular energy drift.
+\end{enumerate}
+
+\textbf{theoryExtractor} provides an automated, mathematically rigorous pipeline to reverse engineer legacy scientific software back into formal continuous equations in standard \LaTeX, canonical literature citations, and decoupled physics modules.
+
+% =============================================================================
+\section{Mathematical Foundations of Stencil Decompilation}
+% =============================================================================
+
+\subsection{1D Discrete Stencils and Truncation Expansions}
+Let $u(x)$ be a sufficiently smooth scalar field, $u \in C^\infty(\mathbb{R})$. A general discrete linear finite-difference stencil evaluated at grid point $x_i$ with uniform spacing $h = \Delta x$ is expressed as:
+\begin{equation}
+    \mathcal{S}_h[u](x_i) = \frac{1}{h^p} \sum_{k \in \mathcal{K}} w_k \, u(x_i + k h),
+\end{equation}
+where $\mathcal{K} \subset \mathbb{Z}$ is a finite stencil index set, $w_k \in \mathbb{R}$ are discrete weighting coefficients, and $p \in \mathbb{N}_0$ is the denominator exponent.
+
+Expanding each neighbor $u(x_i + kh)$ in a Taylor series about $x_i$:
+\begin{equation}
+    u(x_i + k h) = \sum_{m=0}^\infty \frac{(k h)^m}{m!} u^{(m)}(x_i).
+\end{equation}
+Substituting this expansion into the discrete operator yields:
+\begin{equation}
+    \mathcal{S}_h[u](x_i) = \sum_{m=0}^\infty \left( \sum_{k \in \mathcal{K}} w_k \frac{k^m}{m!} \right) h^{m - p} u^{(m)}(x_i).
+\end{equation}
+
+\begin{definition}[Consistency and Continuous Recovery]
+A stencil is \textbf{consistent} with the continuous differential operator $L = \frac{\mathrm{d}^p}{\mathrm{d}x^p}$ if:
+\begin{align}
+    \sum_{k \in \mathcal{K}} w_k k^m &= 0 \quad \text{for } 0 \le m < p, \\
+    \sum_{k \in \mathcal{K}} w_k \frac{k^p}{p!} &= 1.
+\end{align}
+The lowest non-vanishing higher-order term defines the \textbf{asymptotic truncation error}:
+\begin{equation}
+    \mathcal{S}_h[u](x_i) = \frac{\mathrm{d}^p u}{\mathrm{d}x^p}(x_i) + C_{p+q} h^q \frac{\mathrm{d}^{p+q} u}{\mathrm{d}x^{p+q}}(x_i) + \mathcal{O}(h^{q+1}),
+\end{equation}
+where $q \ge 1$ is the formal order of accuracy, and $C_{p+q} = \sum_{k \in \mathcal{K}} w_k \frac{k^{p+q}}{(p+q)!}$.
+\end{definition}
+
+\subsection{Dissipation vs. Dispersion Classification}
+In wave-propagation and hyperbolic conservation laws, the parity of the leading truncation error term determines its qualitative physical effect:
+\begin{itemize}
+    \item \textbf{Even Truncation Derivative ($p+q$ is even)}: Corresponds to \emph{artificial numerical dissipation} (diffusion). For example, the 1st-order upwind advection stencil exhibits an error term of the form:
+    \begin{equation}
+        \frac{u_i - u_{i-1}}{h} = \frac{\partial u}{\partial x} - \frac{h}{2} \frac{\partial^2 u}{\partial x^2} + \mathcal{O}(h^2).
+    \end{equation}
+    The negative second-derivative term acts as an artificial physical diffusion coefficient $\nu_{\mathrm{art}} = \frac{v h}{2}$, attenuating high-frequency Fourier modes.
+    \item \textbf{Odd Truncation Derivative ($p+q$ is odd)}: Corresponds to \emph{spurious numerical dispersion}. For example, the 2nd-order central difference for first derivatives yields:
+    \begin{equation}
+        \frac{u_{i+1} - u_{i-1}}{2h} = \frac{\partial u}{\partial x} + \frac{h^2}{6} \frac{\partial^3 u}{\partial x^3} + \mathcal{O}(h^4).
+    \end{equation}
+    The third-derivative term introduces phase speed variations as a function of wavenumber $k$, inducing unphysical oscillations near sharp gradients.
+\end{itemize}
+
+\subsection{2D Stencils and Curvilinear Coordinate Metrics}
+For two-dimensional grids $(x, y)$ with uniform spacings $h_x, h_y$, discrete stencils are indexed by multi-indices $(k_x, k_y) \in \mathcal{K} \subset \mathbb{Z}^2$:
+\begin{equation}
+    \mathcal{S}_{h_x, h_y}[u](x_i, y_j) = \frac{1}{h^2} \sum_{(k_x, k_y) \in \mathcal{K}} w_{k_x, k_y} \, u(x_i + k_x h, y_j + k_y h).
+\end{equation}
+For the canonical 5-point discrete Laplacian stencil with weights:
+\begin{equation}
+    w_{0,1} = 1, \quad w_{0,-1} = 1, \quad w_{1,0} = 1, \quad w_{-1,0} = 1, \quad w_{0,0} = -4,
+\end{equation}
+bivariate Taylor expansion demonstrates exact recovery of the continuous Laplacian:
+\begin{equation}
+    \mathcal{S}_h[u] = \nabla^2 u + \frac{h^2}{12} \left( \frac{\partial^4 u}{\partial x^4} + \frac{\partial^4 u}{\partial y^4} \right) + \mathcal{O}(h^4).
+\end{equation}
+
+Furthermore, when curvilinear geometries are present, the general Laplace-Beltrami operator on a Riemannian manifold with metric $g_{\mu\nu}$ ($g = \det(g_{\mu\nu})$) is:
+\begin{equation}
+    \nabla^2 u = \frac{1}{\sqrt{g}} \frac{\partial}{\partial x^\mu} \left( \sqrt{g} \, g^{\mu\nu} \frac{\partial u}{\partial x^\nu} \right).
+\end{equation}
+In cylindrical coordinates $(r, \phi, z)$, this expands to:
+\begin{equation}
+    \nabla^2 u = \frac{1}{r} \frac{\partial}{\partial r}\left( r \frac{\partial u}{\partial r} \right) + \frac{1}{r^2} \frac{\partial^2 u}{\partial \phi^2} + \frac{\partial^2 u}{\partial z^2} = \frac{\partial^2 u}{\partial r^2} + \frac{1}{r}\frac{\partial u}{\partial r} + \frac{1}{r^2}\frac{\partial^2 u}{\partial \phi^2} + \frac{\partial^2 u}{\partial z^2},
+\end{equation}
+and in spherical coordinates $(r, \theta, \phi)$:
+\begin{equation}
+    \nabla^2 u = \frac{1}{r^2} \frac{\partial}{\partial r}\left( r^2 \frac{\partial u}{\partial r} \right) + \frac{1}{r^2 \sin\theta}\frac{\partial}{\partial \theta}\left( \sin\theta \frac{\partial u}{\partial \theta} \right) + \frac{1}{r^2 \sin^2\theta}\frac{\partial^2 u}{\partial \phi^2}.
+\end{equation}
+The \texttt{theoryExtractor} stencil decompiler recognizes the characteristic radial metric factors ($1/r$ and $2/r$) in discrete updates and identifies the underlying coordinate geometry.
+
+% =============================================================================
+\section{Dimensional Homogeneity and Buckingham $\Pi$-Theorem Engine}
+% =============================================================================
+
+\subsection{SI Dimensional Basis Formulation}
+Every physical observable $q_j$ ($j = 1, \dots, n$) can be expressed uniquely as a monomial over the fundamental physical dimensions:
+\begin{equation}
+    [q_j] = M^{d_{1j}} L^{d_{2j}} T^{d_{3j}} \Theta^{d_{4j}} I^{d_{5j}},
+\end{equation}
+where $M$ is Mass, $L$ is Length, $T$ is Time, $\Theta$ is Temperature, and $I$ is Electric Current.
+
+The collection of $n$ physical variables forms a $5 \times n$ dimensional matrix $\mathbf{D} \in \mathbb{Z}^{5 \times n}$:
+\begin{equation}
+    \mathbf{D} = \begin{pmatrix}
+        d_{11} & d_{12} & \cdots & d_{1n} \\
+        d_{21} & d_{22} & \cdots & d_{2n} \\
+        d_{31} & d_{32} & \cdots & d_{3n} \\
+        d_{41} & d_{42} & \cdots & d_{4n} \\
+        d_{51} & d_{52} & \cdots & d_{5n}
+    \end{pmatrix}.
+\end{equation}
+
+\subsection{Rational Null Space Computation in $\mathbb{Q}$}
+A combination $\Pi = \prod_{j=1}^n q_j^{\alpha_j}$ is dimensionless if and only if:
+\begin{equation}
+    [\Pi] = M^0 L^0 T^0 \Theta^0 I^0 \iff \mathbf{D} \boldsymbol{\alpha} = \mathbf{0}, \quad \boldsymbol{\alpha} = (\alpha_1, \dots, \alpha_n)^\top \in \mathbb{Q}^n.
+\end{equation}
+
+\begin{theorem}[Buckingham $\Pi$-Theorem]
+Let $k = \operatorname{rank}(\mathbf{D}) \le 5$. The dimension of the null space $\ker(\mathbf{D})$ is:
+\begin{equation}
+    p = n - k.
+\end{equation}
+Any physically meaningful relation $\Phi(q_1, \dots, q_n) = 0$ is equivalent to a relation among $p$ independent dimensionless groups:
+\begin{equation}
+    \Psi(\Pi_1, \Pi_2, \dots, \Pi_p) = 0.
+\end{equation}
+\end{theorem}
+
+Floating-point Gaussian elimination suffers from catastrophic cancellation when computing integer exponents of dimensionless groups. Therefore, \texttt{theoryExtractor} executes exact Gauss-Jordan reduction over the rational field $\mathbb{Q}$ using \texttt{fractions.Fraction}, yielding the Reduced Row Echelon Form (RREF) $[\mathbf{I}_k \mid \mathbf{F}]$ (up to column permutation). The exact basis vectors of $\ker(\mathbf{D})$ are obtained as:
+\begin{equation}
+    \boldsymbol{\alpha}_m = \operatorname{lcm}(\text{denominators}) \cdot \begin{pmatrix} -\mathbf{F}_{\bullet, m} \\ \mathbf{e}_m \end{pmatrix} \in \mathbb{Z}^n.
+\end{equation}
+
+\subsection{Canonical Dimensionless Matching}
+The engine automatically matches extracted $\Pi$-groups against canonical dimensionless numbers across fluid dynamics, astrophysics, and plasma physics:
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Dimensionless Number} & \textbf{LaTeX Formula} & \textbf{Physical Regime / Meaning} & \textbf{Domain} \\
+\midrule
+Reynolds Number & $\mathrm{Re} = \frac{\rho v L}{\mu}$ & Ratio of inertial to viscous forces & Fluid Dynamics \\
+Mach Number & $\mathrm{Ma} = \frac{v}{c_s}$ & Flow velocity to local sound speed & Compressible Flow \\
+Courant-Friedrichs-Lewy & $\mathrm{CFL} = \frac{v \Delta t}{\Delta x}$ & Hyperbolic numerical stability ratio & Numerical PDEs \\
+Gravitational Virial & $\Pi_{\text{virial}} = \frac{G M}{r v^2}$ & Potential to kinetic energy ratio & Stellar Dynamics \\
+Jeans Stability Group & $\Pi_{\text{Jeans}} = \frac{G \rho L^2}{c_s^2}$ & Self-gravity vs. thermal pressure & Astrophysics \\
+Plasma Beta & $\beta = \frac{2 \mu_0 P}{B^2}$ & Thermal to magnetic pressure & Plasma Physics \\
+Magnetic Reynolds & $\mathrm{Rm} = \mu_0 \sigma v L$ & Induction vs. resistive diffusion & Magnetohydrodynamics \\
+\bottomrule
+\end{tabular}
+\caption{Canonical dimensionless invariants cataloged in theoryExtractor.}
+\end{table}
+
+% =============================================================================
+\section{Symplectic Integrators and Baker-Campbell-Hausdorff Analysis}
+% =============================================================================
+
+\subsection{Hamiltonian Dynamics and Symplectic Maps}
+Consider a Hamiltonian dynamical system with canonical coordinates $(\mathbf{q}, \mathbf{p}) \in \mathbb{R}^{2d}$ and Hamiltonian $H(\mathbf{q}, \mathbf{p}) = T(\mathbf{p}) + V(\mathbf{q})$:
+\begin{equation}
+    \dot{\mathbf{q}} = \nabla_{\mathbf{p}} T(\mathbf{p}) = \mathbf{v}(\mathbf{p}), \quad \dot{\mathbf{p}} = -\nabla_{\mathbf{q}} V(\mathbf{q}) = \mathbf{F}(\mathbf{q}).
+\end{equation}
+The continuous flow $\Phi_t: (\mathbf{q}_0, \mathbf{p}_0) \mapsto (\mathbf{q}(t), \mathbf{p}(t))$ is a \textbf{symplectic diffeomorphism}, meaning its Jacobian $\mathbf{J} = \frac{\partial(\mathbf{q}(t), \mathbf{p}(t))}{\partial(\mathbf{q}_0, \mathbf{p}_0)}$ satisfies:
+\begin{equation}
+    \mathbf{J}^\top \mathbf{J}_0 \mathbf{J} = \mathbf{J}_0, \quad \text{where} \quad \mathbf{J}_0 = \begin{pmatrix} \mathbf{0} & \mathbf{I} \\ -\mathbf{I} & \mathbf{0} \end{pmatrix}.
+\end{equation}
+Standard Runge-Kutta methods (e.g., RK4) are strictly non-symplectic; they dissipate or pump phase-space volume ($\det \mathbf{J} \ne 1$), producing an unphysical secular energy drift $\Delta E \propto t$.
+
+\subsection{Operator Splitting and the Lie-Poisson Bracket}
+Let $\mathcal{L}_A = \{ \cdot, A \}$ be the Lie derivative associated with phase-space function $A$. The exact solution over time step $\tau = \Delta t$ can be expressed formally using exponential Lie operators:
+\begin{equation}
+    \Phi_\tau = e^{\tau \mathcal{L}_H} = e^{\tau (\mathcal{L}_T + \mathcal{L}_V)}.
+\end{equation}
+
+For separable Hamiltonians, the individual sub-flows are solvable in closed form:
+\begin{align}
+    e^{\tau \mathcal{L}_T}(\mathbf{q}, \mathbf{p}) &= (\mathbf{q} + \tau \mathbf{v}(\mathbf{p}), \mathbf{p}) \quad \text{(Drift step)}, \\
+    e^{\tau \mathcal{L}_V}(\mathbf{q}, \mathbf{p}) &= (\mathbf{q}, \mathbf{p} + \tau \mathbf{F}(\mathbf{q})) \quad \text{(Kick step)}.
+\end{align}
+
+\subsection{Baker-Campbell-Hausdorff (BCH) Formula and Shadow Hamiltonians}
+The product of two operator exponentials $e^{\tau A} e^{\tau B}$ is not equal to $e^{\tau(A+B)}$ because the operators do not commute ($[A, B] \ne 0$). The \textbf{Baker-Campbell-Hausdorff (BCH) formula} yields:
+\begin{equation}
+    \ln(e^X e^Y) = X + Y + \frac{1}{2}[X, Y] + \frac{1}{12}[X, [X, Y]] - \frac{1}{12}[Y, [X, Y]] + \dots
+\end{equation}
+where $[X, Y] = \tau^2 \{T, V\}$ is the Poisson bracket:
+\begin{equation}
+    \{A, B\} = \sum_{i=1}^d \left( \frac{\partial A}{\partial q_i} \frac{\partial B}{\partial p_i} - \frac{\partial A}{\partial p_i} \frac{\partial B}{\partial q_i} \right).
+\end{equation}
+
+For the symmetric \textbf{Drift-Kick-Drift (DKD)} Leapfrog integrator:
+\begin{equation}
+    \Psi_\tau^{\text{DKD}} = e^{\frac{\tau}{2} \mathcal{L}_T} e^{\tau \mathcal{L}_V} e^{\frac{\tau}{2} \mathcal{L}_T},
+\end{equation}
+the odd commutator orders cancel by time-reversibility, yielding the exact \textbf{Shadow Hamiltonian} $\widetilde{H}$:
+\begin{equation}
+    \widetilde{H} = H_0 + \tau^2 \left( \frac{1}{24} \{V, \{V, T\}\} - \frac{1}{12} \{T, \{T, V\}\} \right) + \mathcal{O}(\tau^4).
+\end{equation}
+
+\begin{theorem}[Backward Error Analysis and Secular Energy Conservation]
+The discrete numerical trajectory generated by a symplectic integrator coincides \emph{exactly} with the continuous trajectory of the modified Shadow Hamiltonian $\widetilde{H}$ for exponentially long times:
+\begin{equation}
+    \widetilde{H}(\mathbf{q}_n, \mathbf{p}_n) = \widetilde{H}(\mathbf{q}_0, \mathbf{p}_0) + \mathcal{O}(e^{-\tau_0/\tau}).
+\end{equation}
+Consequently, the true physical energy error remains bounded without secular drift:
+\begin{equation}
+    |H(\mathbf{q}_n, \mathbf{p}_n) - H(\mathbf{q}_0, \mathbf{p}_0)| \le C \tau^2 \quad \forall n \ge 0.
+\end{equation}
+\end{theorem}
+
+% =============================================================================
+\section{Multi-Language Lexical Ingestion}
+% =============================================================================
+
+Scientific legacy applications predominantly exist in Fortran (FORTRAN 77, Fortran 90/95/2003) and C/C++. The \texttt{multi\_lang\_parser} subsystem implements non-compiling, robust regular-expression lexing to extract theoretical entities without requiring active compiler installations:
+\begin{enumerate}
+    \item \textbf{Subroutine and Function Signatures}: Captures subroutine interfaces in fixed-form Fortran 77 (columns 1--72, with \texttt{C} or \texttt{*} in column 1 for comments) and free-form Fortran 90 (\texttt{SUBROUTINE}, \texttt{FUNCTION}, \texttt{INTERFACE}).
+    \item \textbf{Floating-Point Literal Normalization}: Converts language-specific scientific notation:
+    \begin{equation}
+    \begin{aligned}
+        \text{Fortran Double Precision: } & \texttt{6.6743D-11} \longrightarrow 6.6743 \times 10^{-11}, \\
+        \text{C Float Literal: } & \texttt{1.4f} \longrightarrow 1.4, \\
+        \text{C Long Double: } & \texttt{2.99792458e8L} \longrightarrow 2.99792458 \times 10^8.
+    \end{aligned}
+    \end{equation}
+    \item \textbf{Array Stencil Expression Extraction}: Detects multi-point discrete expressions:
+    \begin{itemize}
+        \item Fortran 1-based stencils: \texttt{U(I+1) - 2.0D0*U(I) + U(I-1)}
+        \item C 0-based pointer stencils: \texttt{u[i+1] - 2.0*u[i] + u[i-1]}
+    \end{itemize}
+\end{enumerate}
+
+% =============================================================================
+\section{Closed-Loop Round-Trip Equivalence Verification}
+% =============================================================================
+
+A critical requirement of scientific code refactoring is guaranteeing that the reverse-engineered, modular physics module produces numerically identical results to the legacy monolithic implementation.
+
+Let $\mathbf{y}_{\mathrm{legacy}}(\boldsymbol{\theta})$ and $\mathbf{y}_{\mathrm{refactored}}(\boldsymbol{\theta})$ be the outputs evaluated across parameter samples $\boldsymbol{\theta}_k \in \Omega \subset \mathbb{R}^d$ ($k = 1, \dots, N$). The \texttt{roundtrip\_verifier} subsystem computes the discrete error norms:
+\begin{align}
+    L_1 &= \frac{1}{N} \sum_{k=1}^N |\mathbf{y}_{\mathrm{legacy}}(\boldsymbol{\theta}_k) - \mathbf{y}_{\mathrm{refactored}}(\boldsymbol{\theta}_k)|, \\
+    L_2 &= \sqrt{\frac{1}{N} \sum_{k=1}^N |\mathbf{y}_{\mathrm{legacy}}(\boldsymbol{\theta}_k) - \mathbf{y}_{\mathrm{refactored}}(\boldsymbol{\theta}_k)|^2}, \\
+    L_\infty &= \max_{1 \le k \le N} |\mathbf{y}_{\mathrm{legacy}}(\boldsymbol{\theta}_k) - \mathbf{y}_{\mathrm{refactored}}(\boldsymbol{\theta}_k)|, \\
+    \operatorname{Rel } L_2 &= \frac{\|\mathbf{y}_{\mathrm{legacy}} - \mathbf{y}_{\mathrm{refactored}}\|_2}{\|\mathbf{y}_{\mathrm{legacy}}\|_2 + \varepsilon}, \\
+    \operatorname{Rel } L_\infty &= \frac{\max |\mathbf{y}_{\mathrm{legacy}} - \mathbf{y}_{\mathrm{refactored}}|}{\max |\mathbf{y}_{\mathrm{legacy}}| + \varepsilon}.
+\end{align}
+
+\begin{proposition}[Equivalence Criterion]
+A refactored implementation is certified \textbf{mathematically equivalent} if:
+\begin{equation}
+    \operatorname{Rel } L_2 \le \varepsilon_{\mathrm{tol}} \quad \text{and} \quad \operatorname{Rel } L_\infty \le \varepsilon_{\mathrm{tol}},
+\end{equation}
+where the default strict tolerance is $\varepsilon_{\mathrm{tol}} = 10^{-12}$. Any deviation above machine roundoff ($10^{-15}$) indicates floating-point cancellation, unaligned coordinate frames, or differing polynomial discretization orders.
+\end{proposition}
+
+% =============================================================================
+\section{Practical Tutorial and Command Reference}
+% =============================================================================
+
+\subsection{CLI Command Quick Reference}
+\begin{lstlisting}[language=bash, caption={Running the theoryExtractor CLI Suite}]
+# 1. Reverse-engineer theory, models, and BibTeX citations from source code
+python3 scripts/reverse_theory_cli.py path/to/legacy_solver.py --out report.md
+
+# 2. Decompile 1D or 2D discrete finite difference stencils
+python3 scripts/stencil_analyzer.py "-1:1, 0:-2, 1:1 / dx^2"
+
+# 3. Solve exact Buckingham Pi dimensional null space
+python3 scripts/buckingham_pi.py rho v L mu
+
+# 4. Decompile symplectic integrator and compute BCH shadow Hamiltonian
+python3 scripts/symplectic_decompiler.py path/to/orbit_stepper.py
+
+# 5. Run closed-loop numerical equivalence test
+python3 scripts/roundtrip_verifier.py --self-test      # checks the verifier itself, not your code
+python3 scripts/roundtrip_verifier.py --legacy old.py:f --refactored new.py:f --inputs trials.json
+python3 scripts/roundtrip_verifier.py --legacy old.py:f --refactored new.py:f --random=-5:5,0.1:3 --seed 42
+# every run is appended to ./.verification/log.jsonl (hash-chained, bound to the SHA-256 of both function files and the inputs);
+# exit 3 = verdict withheld: tolerance loosened after a failure on unchanged files (add --justify "reason")
+
+# 6. Export curated BibTeX citations
+python3 scripts/bibtex_exporter.py --all --out references.bib
+\end{lstlisting}
+
+\subsection{Automated BibTeX Exporter}
+\texttt{theoryExtractor} includes canonical seminal literature entries for automatic citation reconstruction:
+\begin{itemize}
+    \item \textbf{Plummer (1911)}: Spherical softened globular cluster potential \cite{plummer1911problem}.
+    \item \textbf{Yoshida (1990)}: Symplectic composition methods for Hamiltonian dynamics \cite{yoshida1990construction}.
+    \item \textbf{Verlet (1967)}: Molecular dynamics phase-space propagation \cite{verlet1967computer}.
+    \item \textbf{Sod (1978)}: Shock-tube hydrodynamics benchmark \cite{sod1978survey}.
+    \item \textbf{Roe (1981)}: Approximate Riemann solver for hyperbolic Euler equations \cite{roe1981approximate}.
+    \item \textbf{Boris (1970)}: Symplectic relativistic particle pusher in magnetic fields \cite{boris1970relativistic}.
+    \item \textbf{Binney \& Tremaine (2008)}: Galactic dynamics reference \cite{binney2008galactic}.
+    \item \textbf{Hairer, Lubich \& Wanner (2006)}: Geometric numerical integration \cite{hairer2006geometric}.
+\end{itemize}
+
+\section{Polyglot Ingestion and Continuous Equation Deduction}
+
+\subsection{Universal Multi-Language Code Parsing}
+Scientific codes are authored in varied languages across disciplines. \texttt{theoryExtractor} provides native polyglot parsing across 8 scientific languages:
+\begin{enumerate}
+    \item \textbf{Python / NumPy / JAX}: AST analysis and array slicing stencils (\texttt{u[1:-1]}).
+    \item \textbf{Fortran (66/77/90/95/2003/2008)}: Card layouts, subroutines, modules, and kind specifiers.
+    \item \textbf{C \& C++}: Functions, pointer arithmetic offsets (\texttt{*(u + i)}), and OpenMP loops.
+    \item \textbf{CUDA \& HIP}: GPU kernel qualifiers (\texttt{\_\_global\_\_}), thread indexing, and shared memory stencils.
+    \item \textbf{Julia}: Functions, macros, \texttt{@views}, and 1-based indexing stencils.
+    \item \textbf{MATLAB / GNU Octave}: \texttt{function} signatures, 1-based indexing, and vector operations.
+    \item \textbf{Rust}: Functions, ownership slices, and scientific ndarray crates.
+    \item \textbf{R}: Vectorized scientific algorithms and closure functions.
+\end{enumerate}
+
+\subsection{Continuous Equation Deduction Engine}
+The \texttt{equation\_deducer} module matches discrete variable interactions, time evolutions, and stencil orders to over 25 canonical continuous mathematical systems in publication-grade LaTeX:
+\begin{itemize}
+    \item \textbf{Fluid Dynamics}: Incompressible/Compressible Navier-Stokes, Euler conservation laws, Burgers' equation, Advection-Diffusion:
+    \begin{equation}
+        \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{u}) = 0, \quad \frac{\partial (\rho \mathbf{u})}{\partial t} + \nabla \cdot (\rho \mathbf{u} \otimes \mathbf{u} + P \mathbf{I}) = \mu \nabla^2 \mathbf{u} + \rho \mathbf{g}
+    \end{equation}
+    \item \textbf{Astrophysics}: $N$-body Poisson gravity with softening, Keplerian orbits, Lane-Emden polytropes:
+    \begin{equation}
+        \mathbf{a}_i = - \sum_{j \ne i} \frac{G m_j (\mathbf{r}_i - \mathbf{r}_j)}{(|\mathbf{r}_i - \mathbf{r}_j|^2 + \epsilon^2)^{3/2}}
+    \end{equation}
+    \item \textbf{Plasma \& Quantum Mechanics}: Maxwell equations, Boris particle mover, Schrödinger equation:
+    \begin{equation}
+        i \hbar \frac{\partial \psi}{\partial t} = \left( -\frac{\hbar^2}{2m} \nabla^2 + V(\mathbf{r}, t) \right) \psi
+    \end{equation}
+\end{itemize}
+
+\subsection{Autonomous Zero-Shot vs. Bayesian Prior-Conditioned Deduction}
+A central mathematical architectural capability of \texttt{theoryExtractor} is its dual deduction paradigm:
+\begin{enumerate}
+    \item \textbf{Autonomous Zero-Shot Deduction (No Prior Required)}:
+    When invoked without domain flags (\texttt{python3 scripts/reverse\_theory\_cli.py solver.f90}), the engine acts completely autonomously. It reconstructs continuous equations bottom-up from discrete operator stencils ($\nabla^2, \nabla$), literal constant matching against CODATA/IAU tables ($G, c, k_B$), and exact rational nullspace decomposition ($\ker \mathbf{D}$).
+    \item \textbf{Bayesian Prior-Conditioned Deduction (\texttt{--domain}, \texttt{--prior})}:
+    In computational science, production codes frequently employ non-dimensional simulation units ($G = 1, c = 1, M = 1$) or single-letter variable identifiers ($x, v, m, u$). Under such degenerate signatures, multiple theoretical models may possess identical code indicators. By supplying a scientific prior:
+    \begin{equation}
+        P(\mathcal{M}_k \mid \mathcal{C}, \mathcal{P}) \propto P(\mathcal{C} \mid \mathcal{M}_k) \cdot P(\mathcal{M}_k \mid \mathcal{P}),
+    \end{equation}
+    where $\mathcal{C}$ is code evidence and $\mathcal{P}$ is the user's scientific context (e.g., \texttt{--domain "Astrophysics" --prior "Galactic N-body dynamics with softening"}), \texttt{theoryExtractor} re-weights candidate hypotheses, disambiguates dimensionless units, and locks onto the exact physical regime and literature citations.
+\end{enumerate}
+
+% =============================================================================
+\section{Astronomical Observations, Remote Sensing, Optics, and Radiometry}
+% =============================================================================
+
+\subsection{Radiometry and Radiative Transfer}
+Computational radiative models describe the propagation of electromagnetic energy through participating media. The continuous Radiative Transfer Equation (RTE) balances absorption, emission, and scattering:
+\begin{equation}
+    \mu \frac{d I_\nu(\tau_\nu, \mu)}{d \tau_\nu} = I_\nu(\tau_\nu, \mu) - S_\nu(\tau_\nu),
+\end{equation}
+where $\tau_\nu = \int \alpha_\nu ds$ is the optical depth, $\mu = \cos\theta$, and $S_\nu = j_\nu / \alpha_\nu$ is the source function. In local thermodynamic equilibrium (LTE), $S_\nu = B_\nu(T)$ governed by Planck's Law:
+\begin{equation}
+    B_\lambda(\lambda, T) = \frac{2 h c^2}{\lambda^5 \left( \exp\left(\frac{h c}{\lambda k_B T}\right) - 1 \right)}, \quad F = \sigma_{\text{SB}} T^4.
+\end{equation}
+Lossless optical throughput preserves basic radiance and geometric optical \'{e}tendue:
+\begin{equation}
+    G = \iint_A \iint_\Omega \cos\theta \, dA \, d\Omega = \text{const}, \quad \frac{L_1}{n_1^2} = \frac{L_2}{n_2^2}.
+\end{equation}
+
+\subsection{Astronomical Observations and Astrometry}
+Point-source astronomical flux obeys Pogson's logarithmic relation and the distance modulus equation:
+\begin{equation}
+    m_1 - m_2 = -2.5 \log_{10}\left( \frac{F_1}{F_2} \right), \quad m - M = 5 \log_{10}\left( \frac{d_L}{10\text{ pc}} \right) + A_\lambda,
+\end{equation}
+while terrestrial atmospheric attenuation follows Bouguer's transmission law $m_{\text{obs}}(\lambda) = m_0(\lambda) + k(\lambda) X(z)$ with airmass $X(z) \approx \sec z$. Celestial astrometric coordinates map annual parallax $\varpi$ to distance $d = 1/\varpi$ pc, with transverse velocity $v_\perp = 4.74 \mu / \varpi$ km/s.
+
+\subsection{Wave and Geometric Optics}
+In diffraction-limited optical instrumentation, circular aperture Fraunhofer diffraction generates the Airy point spread function (PSF):
+\begin{equation}
+    I(\theta) = I_0 \left( \frac{2 J_1(\pi D \sin\theta / \lambda)}{\pi D \sin\theta / \lambda} \right)^2, \quad \theta_{\text{Rayleigh}} = 1.22 \frac{\lambda}{D}.
+\end{equation}
+Linear shift-invariant incoherent imaging obeys the spatial Fourier convolution theorem $I_{\text{image}} = I_{\text{object}} * \text{PSF} \iff \mathcal{F}\{I_{\text{image}}\} = \mathcal{F}\{I_{\text{object}}\} \cdot \text{OTF}$, while paraxial rays transform via unimodular ABCD transfer matrices ($\det\mathbf{M} = 1$). Interface reflections obey Fresnel equations with Brewster angle $\tan\theta_B = n_2/n_1$. For aperture synthesis interferometry (ALMA, VLBI), the Van Cittert-Zernike theorem relates spatial visibility $\mathcal{V}(u, v)$ to the celestial brightness distribution $I(l, m)$.
+
+\subsection{Remote Sensing and Earth Observation}
+Planetary surface scattering is governed by the Bidirectional Reflectance Distribution Function (BRDF):
+\begin{equation}
+    f_r(\theta_i, \phi_i; \theta_r, \phi_r) = \frac{d L_r(\theta_r, \phi_r)}{L_i \cos\theta_i d\Omega_i},
+\end{equation}
+satisfying Helmholtz reciprocity. Spectral canopy radiometry extracts the Normalized Difference Vegetation Index $\text{NDVI} = (\rho_{\text{NIR}} - \rho_{\text{Red}})/(\rho_{\text{NIR}} + \rho_{\text{Red}})$, while thermal infrared observations solve the split-window land surface temperature (LST) equation $T_s = T_{11} + c_1 (T_{11} - T_{12}) + c_2 (T_{11} - T_{12})^2 + c_0$. Active Synthetic Aperture Radar (SAR) systems quantify terrain roughness and dielectric properties via radar backscatter $\sigma^0 = P_r (4\pi)^3 R^4 / (P_t G^2 \lambda^2 A)$.
+
+\subsection{Earthshine Radiometry and Optomechanical Straylight Rejection}
+Earth-orbiting satellites and space telescopes suffer from stray illumination originating from the sunlit Earth (Earthshine) and off-axis celestial sources. Reflected visible solar Earthshine and emitted planetary thermal infrared radiation irradiance are given by:
+\begin{equation}
+    E_{\text{earthshine}} = \iint_{\Omega_\oplus} \left( \frac{A_\oplus S_0}{\pi} \Phi_\oplus(\alpha) + \frac{\sigma_{\text{SB}} T_{\text{eff}}^4}{\pi} \right) \cos\theta_t \, d\Omega_\oplus,
+\end{equation}
+where $\Phi_\oplus(\alpha) = \frac{1}{\pi}[\sin\alpha + (\pi - \alpha)\cos\alpha]$ is the Lambertian Earth phase function and $F_{\text{nadir}} = [R_\oplus / (R_\oplus + h)]^2$ is the geometric radiation view factor.
+
+Off-axis light entering the telescope aperture is attenuated by baffle vanes and mirror scattering, quantified by the Point Source Transmission (PST):
+\begin{equation}
+    \text{PST}(\theta) = \frac{E_{\text{det}}(\theta)}{E_{\text{aperture}}(\theta)} \approx \text{PST}_0 \left( \frac{\theta_{\text{cutoff}}}{\theta} \right)^p \rho_{\text{vane}}^{N_{\text{bounce}}},
+\end{equation}
+while mirror surface micro-roughness $\sigma_{\text{rms}}$ generates non-specular wide-angle scattering via the Harvey-Shack BRDF and Total Integrated Scatter $\text{TIS} \approx (4\pi \sigma_{\text{rms}} \cos\theta_i / \lambda)^2$. The total stray light irradiance on the focal plane detector integrates over all external source directions:
+\begin{equation}
+    E_{\text{det, stray}} = \iint_{\Omega} L_{\text{ext}}(\hat{\mathbf{s}}) \cdot \text{PST}(\theta(\hat{\mathbf{s}})) \cos\theta_{\text{ap}}(\hat{\mathbf{s}}) \, d\Omega.
+\end{equation}
+
+\subsection{Every Symbol Explained, Geometry Drawn}
+A manuscript that shows an equation without saying what its letters mean is not finished, so this is checked by a script. \texttt{scripts/check\_equation\_symbols.py} reads a LaTeX file and requires that every display equation (\texttt{equation}, \texttt{align}, \texttt{gather}, \texttt{multline}, \texttt{eqnarray}, \verb|\[ \]|, \verb|$$ $$|) is followed by a \texttt{description} block that explains each of its symbols with its meaning and SI unit:
+\begin{lstlisting}[language=TeX]
+\begin{equation}  E = m c^2  \end{equation}
+where
+\begin{description}
+  \item[$E$] rest energy of the body (J)
+  \item[$m$] mass of the body (kg)
+  \item[$c$] speed of light in vacuum (m\,s$^{-1}$)
+\end{description}
+\end{lstlisting}
+Latin and Greek letters, decorated letters, operators such as $\nabla$ and $\partial$, and named quantities such as \verb|\text{NDVI}| are symbols; digits, \verb|\frac|, \verb|\sum|, \verb|\sin| and the relation signs are not. A subscript that labels a quantity ($T_{11}$) belongs to the symbol; an index ($\mathbf{r}_i$) is covered by an entry for $\mathbf{r}_i$ or for $\mathbf{r}$, and the index letters then need entries of their own. One where-block may follow a short run (at most five by default) of consecutive display equations. A figure needs a caption, a label that the text refers to, and a description of each symbol its drawing labels. Inline math in prose is not inspected.
+
+The exit status is 0 when every equation and figure passes, 1 when there is a problem (an undefined symbol, a missing where-block, a placeholder, a figure without caption or reference), and 2 when nothing was checked. The check reads the LaTeX; it cannot judge whether an explanation is correct.
+
+The generators follow the rule. \texttt{scripts/symbol\_glossary.py} holds the meaning and SI unit of every symbol of the 34 deducible equations, of their conserved quantities, and of the stencil and Buckingham $\Pi$ tables; \texttt{scripts/geometry\_figures.py} draws, from the exact relation and with every coordinate computed, the geometry of Kepler's equation, the softened $N$-body force, the Lane--Emden profile, Fresnel reflection, the radiative-transfer slab, the Earth's horizon seen from a satellite, the BRDF angles, the ABCD ray transfer and finite-difference stencils. \texttt{manuscript\_generator.py} and \texttt{reverse\_theory\_cli.py --manuscript} run the check on what they wrote, print \texttt{Equation-symbol check: PASS} or \texttt{FAIL}, and exit with status 1 on FAIL; a symbol the glossary does not know is written as an explicit \texttt{UNDEFINED} placeholder (a generator never invents a meaning), and \texttt{--draft} accepts a draft with gaps. For LaTeX written by hand, the \texttt{theory-extractor} agent and the \texttt{check-equation-symbols} skill require the same.
+
+\subsection{Automated Research Manuscript Generation}
+Using \texttt{scripts/manuscript\_generator.py}, \texttt{theoryExtractor} automatically authors a camera-ready research paper in LaTeX (\texttt{theory\_manuscript.tex}) synthesizing all extracted equations, Buckingham $\Pi$ groups, stencil convergence proofs, and BibTeX citations, and compiles it via \texttt{pdflatex} into a publication-grade PDF manuscript.
+
+% =============================================================================
+% References
+% =============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{plummer1911problem}
+H.~C. Plummer.
+\newblock On the problem of distribution in globular star clusters.
+\newblock {\em Monthly Notices of the Royal Astronomical Society}, 71(5):460--470, 1911.
+
+\bibitem{yoshida1990construction}
+H.~Yoshida.
+\newblock Construction of higher order symplectic integrators.
+\newblock {\em Physics Letters A}, 150(5-7):262--268, 1990.
+
+\bibitem{verlet1967computer}
+L.~Verlet.
+\newblock Computer "experiments" on classical fluids. I. Thermodynamical properties of Lennard-Jones molecules.
+\newblock {\em Physical Review}, 159(1):98--103, 1967.
+
+\bibitem{sod1978survey}
+G.~A. Sod.
+\newblock A survey of several finite difference methods for systems of nonlinear hyperbolic conservation laws.
+\newblock {\em Journal of Computational Physics}, 27(1):1--31, 1978.
+
+\bibitem{roe1981approximate}
+P.~L. Roe.
+\newblock Approximate Riemann solvers, parameter vectors, and difference schemes.
+\newblock {\em Journal of Computational Physics}, 43(2):357--372, 1981.
+
+\bibitem{boris1970relativistic}
+J.~P. Boris.
+\newblock Relativistic plasma simulation-optimization of a hybrid code.
+\newblock In {\em Proc. 4th Conf. Num. Sim. Plasmas}, pages 3--67, 1970.
+
+\bibitem{binney2008galactic}
+J.~Binney and S.~Tremaine.
+\newblock {\em Galactic Dynamics}.
+\newblock Princeton University Press, 2nd edition, 2008.
+
+\bibitem{hairer2006geometric}
+E.~Hairer, C.~Lubich, and G.~Wanner.
+\newblock {\em Geometric Numerical Integration: Structure-Preserving Algorithms for Ordinary Differential Equations}.
+\newblock Springer Science \& Business Media, 2nd edition, 2006.
+
+\end{thebibliography}
+
+\end{document}

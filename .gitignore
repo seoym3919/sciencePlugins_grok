@@ -1,0 +1,24 @@
+# This checkout tracks only the four Grok plugins.
+*
+!.gitignore
+!README.md
+!*/
+!theoryExtractor_grok/**
+!cppBridge_grok/**
+!fortranBridge_grok/**
+!scienceStack_grok/**
+
+# Other checkouts in this workspace stay out of this repository.
+/.claude-plugin/
+/.pytest_cache/
+/cppBridge_antigravity/
+/cppBridge_claude/
+/crew_claude/
+/crossMemory/
+/fortranBridge_antigravity/
+/fortranBridge_claude/
+/projectSharedMemory_claude/
+/scienceStack_antigravity/
+/scienceStack_claude/
+/theoryExtractor_antigravity/
+/theoryExtractor_claude/

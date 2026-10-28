@@ -1,0 +1,24 @@
+{
+  "name": "sciencestack",
+  "version": "0.21.1",
+  "description": "rigorous agent workflows for scientific coding, theoretical accuracy, equation provenance, and numerical stability in Grok.",
+  "author": {
+    "name": "Lauren Tan"
+  },
+  "homepage": "https://github.com/seoym3919/sciencePlugins_grok",
+  "repository": "https://github.com/seoym3919/sciencePlugins_grok",
+  "icon": "./assets/logo.png",
+  "license": "MIT",
+  "keywords": [
+    "scienceStack",
+    "science-mode",
+    "scientific-coding",
+    "scstack",
+    "workflow",
+    "principles",
+    "agent-style",
+    "subagents",
+    "unslop",
+    "grok"
+  ]
+}

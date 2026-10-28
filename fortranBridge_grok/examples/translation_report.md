@@ -33,5 +33,5 @@
 1. **Verify Index Offsets**: Ensure all 1-based Fortran arrays are accessed with 0-based indices in C++ / Python.
 2. **Loop Memory Contiguity**: In C++, outer loops should index row coordinates and inner loops column coordinates for cache efficiency.
 3. **Pass-by-Reference Constness**: Mark non-mutated parameters as `const` in C++ signatures.
-4. **Equivalence Testing**: Execute `scripts/translation_verifier.py` to assert numerical output equivalence.
+4. **Equivalence Testing**: Compare Fortran and translated outputs with `scripts/translation_verifier.py` (elementwise absolute and relative tolerances, ULP budget, and the sign of zero). Name the Fortran source, the translation, and the inputs. Then run `scripts/port_completeness.py --target python|cpp`. A complete port requires bitwise-identical unit tests and a regression at atol 0 and max_ulp 0. If the values differ, investigate the translation. `--self-test` checks the verifier, not this translation.
 5. **Untranslated Constructs**: Statements outside the supported subset (GO TO in Python, DATA, EQUIVALENCE, formatted I/O, array sections in C++) are emitted as `raise NotImplementedError` / `throw std::logic_error`; resolve each before use.

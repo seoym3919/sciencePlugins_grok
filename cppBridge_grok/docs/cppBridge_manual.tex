@@ -44,7 +44,7 @@
 \large A Technical and Algorithmic Reference Manual}
 
 \author{\textbf{scienceStack Scientific Team}\\
-\texttt{https://github.com/seoym3919/cppBridge\_claude}}
+\texttt{https://github.com/seoym3919/sciencePlugins\_grok}}
 
 \date{\today}
 
@@ -53,7 +53,7 @@
 \maketitle
 
 \begin{abstract}
-High-performance scientific computing, computational astrophysics, orbital mechanics, and numerical linear algebra contain millions of lines of mission-critical software written in C (C89, C99, C11) and C++ (C++11, C++17, C++20). Migrating these algorithms into modern scientific Python ecosystems (NumPy, SciPy, Numba, Dataclasses) or creating native high-throughput extension wrappers is impeded by severe architectural chasms: manual heap memory allocation (\texttt{malloc}, \texttt{calloc}, \texttt{new[]}), low-level pointer arithmetic (\texttt{*(ptr + i)}, \texttt{\&arr[i]}), pass-by-pointer output mutation, scalar iteration execution overhead, OpenMP multithreading pragmas, Standard Template Library (STL) abstractions, BLAS/LAPACK and Eigen linear algebra, and Boost C++ libraries. This manual presents the design, mathematical foundations, and translation guarantees of \textbf{cppBridge}, an automated C/C++ to Scientific Python modernization engine developed for Grok. We formulate transformation rules for automated de-pointerization, struct-to-dataclass modernization, contiguous NumPy structured dtypes, OpenMP-to-Numba parallelization, STL container decompilation, numerical-stability-first linear algebra modernization, Boost library mapping, multi-file include DAG linking, zero-copy \texttt{pybind11} buffer integration, and closed-loop floating-point round-trip verification certifying continuous numerical equivalence ($\operatorname{Rel } L_2 \le 10^{-12}$).
+High-performance scientific computing, computational astrophysics, orbital mechanics, and numerical linear algebra contain millions of lines of mission-critical software written in C (C89, C99, C11) and C++ (C++11, C++17, C++20). Migrating these algorithms into modern scientific Python ecosystems (NumPy, SciPy, Numba, Dataclasses) or creating native high-throughput extension wrappers is impeded by severe architectural chasms: manual heap memory allocation (\texttt{malloc}, \texttt{calloc}, \texttt{new[]}), low-level pointer arithmetic (\texttt{*(ptr + i)}, \texttt{\&arr[i]}), pass-by-pointer output mutation, scalar iteration execution overhead, OpenMP multithreading pragmas, Standard Template Library (STL) abstractions, BLAS/LAPACK and Eigen linear algebra, and Boost C++ libraries. This manual presents the design, mathematical foundations, and translation guarantees of \textbf{cppBridge}, an automated C/C++ to Scientific Python modernization engine developed for Grok. We formulate transformation rules for automated de-pointerization, struct-to-dataclass modernization, contiguous NumPy structured dtypes, OpenMP-to-Numba parallelization, STL container decompilation, numerical-stability-first linear algebra modernization, Boost library mapping, multi-file include DAG linking, zero-copy \texttt{pybind11} buffer integration, and closed-loop verification: elementwise agreement, an IEEE-754 ULP budget, and the sign of zero (float64 default relative tolerance $10^{-12}$), plus a complete-port check that requires bitwise-identical regression values and unit tests.
 \end{abstract}
 
 \tableofcontents
@@ -93,7 +93,7 @@ Within a Grok session, users interact directly with modernization workflows targ
     \item \texttt{/cppbridge:bind-pybind11 [directory]}: Generates zero-copy \texttt{pybind11} C++ wrappers with NumPy buffer protocol and \texttt{setup.py}.
     \item \texttt{/cppbridge:link-cpp-project <dir>}: Analyzes multi-file \texttt{\#include} DAGs and packages modular Python libraries.
     \item \texttt{/cppbridge:decompile-printf <file>}: Converts \texttt{printf} and \texttt{std::cout} chains into Python 3 f-strings.
-    \item \texttt{/cppbridge:verify-cpp-python --ref REF --test TEST}: Closed-loop equivalence tester; exits non-zero unless both the relative $L_2$ and the relative $L_\infty$ error are $\le 10^{-12}$ (exit 2: nothing compared; exit 3: verdict withheld because the tolerance was loosened after a failure on unchanged files; every run is appended to a hash-chained evidence log bound to the SHA-256 of both files).
+    \item \texttt{/cppbridge:verify-cpp-python --ref REF --test TEST}: Closed-loop equivalence tester. A pass requires every element to satisfy $|y_{\mathrm{py}} - y_{\mathrm{cpp}}| \le atol + rtol\,|y_{\mathrm{cpp}}|$ (float64 default $rtol = 10^{-12}$, $atol = 0$), an IEEE-754 ULP distance inside the budget for that tolerance, and the same sign for zero. Relative $L_2$ and $L_\infty$ are printed and are not the verdict. A numeric pass must name the reference source, the translated source, and the inputs. Exit 0 compared and equal; exit 1 compared and different; exit 2 nothing compared; exit 3 verdict withheld because a tolerance was loosened after a failure on unchanged files. A justification sentence does not release exit 3. Every run is appended to a hash-chained evidence log. \texttt{--self-test} checks the verifier, not a translation. A complete port also requires \texttt{scripts/port\_completeness.py} to exit 0.
 \end{itemize}
 
 \subsection{Subagent Delegation Architecture}
@@ -120,7 +120,10 @@ python3 scripts/cpp_bridge_cli.py --self-test
 # 5. Run performance micro-benchmarks and closed-loop numerical verifier
 python3 scripts/cpp_bridge_cli.py --benchmark
 python3 scripts/cpp_python_verifier.py --self-test        # checks the verifier itself, not a translation
-python3 scripts/cpp_python_verifier.py --ref c_out.npy --test py_out.npy   # verifies a translation
+python3 scripts/cpp_python_verifier.py --ref c_out.npy --test py_out.npy \
+    --ref-source simulation.c --test-source simulation.py --inputs inputs.txt
+python3 scripts/port_completeness.py --original simulation.c --translated simulation.py \
+    --unit-tests tests --evidence-log .verification/log.jsonl
 \end{lstlisting}
 
 % =============================================================================
@@ -396,12 +399,17 @@ Let $\mathbf{y}_{\mathrm{cpp}} \in \mathbb{R}^N$ and $\mathbf{y}_{\mathrm{py}} \
 \end{itemize}
 \end{definition}
 
-\begin{theorem}[Numerical Equivalence Certification]
-A modernized Python implementation is formally certified as mathematically equivalent if:
+The norms above are printed. They are not the pass rule.
+
+\begin{theorem}[Numerical Equivalence]
+The verifier certifies a translation only when it exits 0. For float64 the default relative tolerance is $10^{-12}$ and the absolute tolerance is $0$. Every element must satisfy
 \begin{equation}
-    \operatorname{Rel } L_2 \le 10^{-12} \quad \text{for 64-bit IEEE 754 floating point}
+    |y_{\mathrm{py}, i} - y_{\mathrm{cpp}, i}| \le atol + rtol\,|y_{\mathrm{cpp}, i}|,
 \end{equation}
+the IEEE-754 unit-in-the-last-place distance must be at most $\lceil rtol / 2^{-52} \rceil$ (eight units for float32 when the relative tolerance is omitted), and $+0$ versus $-0$ is a failure. Shape and floating-point width must match. Values are compared in index order.
 \end{theorem}
+
+A complete mathematical port is a second command, \texttt{port\_completeness.py}, and it is claimed only when that command exits 0. Every equation in the original C/C++ must be translated. Every function other than \texttt{main} must have a unit test that checks bitwise identity against a numeric literal: \texttt{ulp\_distance} equal to 0 together with matching zero sign bits, \texttt{compare\_vectors} with $atol = 0$ and $\mathrm{max\_ulp} = 0$, or \texttt{bit\_cast} of both sides. The latest verifier record must have passed with checker version 2 or newer, $atol = 0$, and $\mathrm{max\_ulp} = 0$, and its file hashes must still match the original sources, the translation, the regression test, the reference output, the translated output, and the inputs. Plain equality does not count, because it treats $+0$ and $-0$ as the same value. If the values differ, the translation is investigated. The tolerance is not raised, and a justification sentence or a tolerance approval does not satisfy this check. The checker does not prove that two source texts are the same symbolic expression.
 
 % =============================================================================
 \section{Subagent Architecture and Tooling}
@@ -430,10 +438,7 @@ To demonstrate the end-to-end pipeline, an $N$-body gravitational orbit integrat
 \begin{equation}
     \mathbf{a}_i = \sum_{j \ne i} \frac{G m_j (\mathbf{r}_j - \mathbf{r}_i)}{(|\mathbf{r}_j - \mathbf{r}_i|^2 + \epsilon^2)^{3/2}}
 \end{equation}
-The transpiled Python implementation reproduces orbital trajectories with exact zero-drift agreement against the C reference:
-\begin{equation}
-    L_\infty = 0.0000\times 10^0, \quad L_2 = 0.0000\times 10^0, \quad \operatorname{Rel } L_2 \le 1.0\times 10^{-15}
-\end{equation}
+The transpiled Python implementation is certified only by running the verifier on outputs of the same inputs and then \texttt{port\_completeness.py}. A printed relative $L_2$ is not that certificate.
 
 % =============================================================================
 \section{Conclusion}

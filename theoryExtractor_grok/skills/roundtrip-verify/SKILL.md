@@ -74,4 +74,4 @@ Every comparison is appended as one line to `./.verification/log.jsonl` (`--evid
      $$\text{Rel } L_\infty = \frac{\max | \mathbf{y}_{\text{legacy}} - \mathbf{y}_{\text{refactored}} |}{\max | \mathbf{y}_{\text{legacy}} | + \varepsilon}$$
 
 3. **Certificate Generation**:
-   Generates a formal markdown equivalence certificate verifying that discretization error, floating-point cancellations, and invariant conservation remain within machine tolerance ($< 10^{-12}$).
+   Writes a markdown report of the elementwise verdict, the ULP budget, and the zero sign bit. The relative $L_2$ and $L_\infty$ formulas above are printed in that report and are not the pass rule.

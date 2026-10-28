@@ -46,7 +46,7 @@
 \large A Mathematical and Algorithmic Reference Manual}
 
 \author{\textbf{scienceStack Scientific Team}\\
-\texttt{https://github.com/seoym3919/theoryExtractor\_claude}}
+\texttt{https://github.com/seoym3919/sciencePlugins\_grok}}
 
 \date{\today}
 
@@ -55,7 +55,7 @@
 \maketitle
 
 \begin{abstract}
-Decades of computational physics and astrophysics software exist in legacy Fortran, C/C++, and unannotated Python. In this software, continuous governing partial differential equations, physical units, and Hamiltonian conservation invariants are buried under discrete indexing loops, magic floating-point literals, and monolithic architectures---a state known as \emph{theoretical amnesia}. This manual presents the mathematical theory and software algorithms behind \textbf{theoryExtractor}, a specialized reverse-engineering system for computational science. We formulate: (i) symbolic Taylor-series decompilation of 1D/2D and curvilinear finite-difference stencils into continuous differential operators with asymptotic truncation orders and dissipation/dispersion metrics; (ii) rational null-space computation of the Buckingham $\Pi$-theorem over the fundamental dimensional basis $[M, L, T, \Theta, I]$; (iii) Baker-Campbell-Hausdorff (BCH) expansion of symplectic operator splittings to deduce exact conserved Shadow Hamiltonians $\widetilde{H}$; (iv) lexical ingestion of legacy Fortran 77/90 and C/C++ kernels; and (v) closed-loop round-trip numerical verification guaranteeing that refactored modular physics matches legacy output to machine precision ($L_2 < 10^{-12}$).
+Decades of computational physics and astrophysics software exist in legacy Fortran, C/C++, and unannotated Python. In this software, continuous governing partial differential equations, physical units, and Hamiltonian conservation invariants are buried under discrete indexing loops, magic floating-point literals, and monolithic architectures---a state known as \emph{theoretical amnesia}. This manual presents the mathematical theory and software algorithms behind \textbf{theoryExtractor}, a specialized reverse-engineering system for computational science. We formulate: (i) symbolic Taylor-series decompilation of 1D/2D and curvilinear finite-difference stencils into continuous differential operators with asymptotic truncation orders and dissipation/dispersion metrics; (ii) rational null-space computation of the Buckingham $\Pi$-theorem over the fundamental dimensional basis $[M, L, T, \Theta, I]$; (iii) Baker-Campbell-Hausdorff (BCH) expansion of symplectic operator splittings to deduce exact conserved Shadow Hamiltonians $\widetilde{H}$; (iv) lexical ingestion of legacy Fortran 77/90 and C/C++ kernels; and (v) closed-loop round-trip verification: each trial must agree elementwise within an absolute tolerance, a relative tolerance (float64 default $10^{-12}$), an IEEE-754 ULP budget, and the sign of zero.
 \end{abstract}
 
 \tableofcontents
@@ -380,12 +380,14 @@ Let $\mathbf{y}_{\mathrm{legacy}}(\boldsymbol{\theta})$ and $\mathbf{y}_{\mathrm
     \operatorname{Rel } L_\infty &= \frac{\max |\mathbf{y}_{\mathrm{legacy}} - \mathbf{y}_{\mathrm{refactored}}|}{\max |\mathbf{y}_{\mathrm{legacy}}| + \varepsilon}.
 \end{align}
 
+Those pooled norms are printed. They are not the verdict.
+
 \begin{proposition}[Equivalence Criterion]
-A refactored implementation is certified \textbf{mathematically equivalent} if:
+\texttt{roundtrip\_verifier} certifies a refactoring only when it exits 0. Each trial, on its own, must satisfy
 \begin{equation}
-    \operatorname{Rel } L_2 \le \varepsilon_{\mathrm{tol}} \quad \text{and} \quad \operatorname{Rel } L_\infty \le \varepsilon_{\mathrm{tol}},
+    |y_{\mathrm{refactored}} - y_{\mathrm{legacy}}| \le atol + rtol\,|y_{\mathrm{legacy}}|,
 \end{equation}
-where the default strict tolerance is $\varepsilon_{\mathrm{tol}} = 10^{-12}$. Any deviation above machine roundoff ($10^{-15}$) indicates floating-point cancellation, unaligned coordinate frames, or differing polynomial discretization orders.
+with float64 defaults $rtol = 10^{-12}$ and $atol = 0$, the IEEE-754 ULP distance must lie inside the budget for that relative tolerance, and $+0$ versus $-0$ fails. A trial that returns no numbers fails. Each function is called twice; a difference at absolute and relative tolerance 0, including the sign of zero, is reported as not reproducible. Equivalence holds only on the inputs that were tested. \texttt{--self-test} checks the verifier, not the user's functions.
 \end{proposition}
 
 % =============================================================================
@@ -411,7 +413,9 @@ python3 scripts/roundtrip_verifier.py --self-test      # checks the verifier its
 python3 scripts/roundtrip_verifier.py --legacy old.py:f --refactored new.py:f --inputs trials.json
 python3 scripts/roundtrip_verifier.py --legacy old.py:f --refactored new.py:f --random=-5:5,0.1:3 --seed 42
 # every run is appended to ./.verification/log.jsonl (hash-chained, bound to the SHA-256 of both function files and the inputs);
-# exit 3 = verdict withheld: tolerance loosened after a failure on unchanged files (add --justify "reason")
+# exit 3 = verdict withheld: tolerance loosened after a failure on unchanged files.
+# A justification sentence is recorded and does not release it.
+# Release needs tolerance-approvals.json naming the previous failed log line.
 
 # 6. Export curated BibTeX citations
 python3 scripts/bibtex_exporter.py --all --out references.bib

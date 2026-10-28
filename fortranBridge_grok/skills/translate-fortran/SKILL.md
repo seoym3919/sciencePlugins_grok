@@ -42,4 +42,5 @@ Modernize a single Fortran file:
      - C++: Start from the generated `std::vector` scaffold; refine toward `std::span` views and row-major loop order where the verifier still passes.
      - Python: Emit vectorized NumPy/SciPy expressions or `@njit(parallel=True)` kernels.
 5. **Codebase Translation Report & Closed-Loop Verification**:
-   Emit `CODEBASE_TRANSLATION_REPORT.md`, audit 0-based offsets via `indexing-auditor`, and verify $L_2 < 10^{-12}$ numerical parity via `<plugin-root>/scripts/translation_verifier.py` and `<plugin-root>/scripts/f2py_harness.py`.
+   Emit `CODEBASE_TRANSLATION_REPORT.md`, audit 0-based offsets via `indexing-auditor`, and compare outputs with `<plugin-root>/scripts/translation_verifier.py` (rules/directives.md item 3).
+   Then run `<plugin-root>/scripts/port_completeness.py --original ORIGINAL --translated TRANSLATED --target cpp|python --unit-tests TESTS --evidence-log .verification/log.jsonl`. The port is complete only when that command exits 0: every equation is translated, the regression record is bitwise identical, and every procedure other than a `PROGRAM` has a bitwise unit test (rules/directives.md item 4). If the values differ, investigate the translation instead of widening a tolerance.

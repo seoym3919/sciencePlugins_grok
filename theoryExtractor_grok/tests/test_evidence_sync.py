@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULE = ROOT / "scripts" / "verification_evidence.py"
-PINNED_SHA256 = "68e19f97d5f54b14cc64401b58fa496fe1cad7ede0b4bb9dbb01cfabfa1ab81f"
+PINNED_SHA256 = "51b812b3c7958162d7edfff235b8aa5d320f8cd141c5f79b480f8207c23356c3"
 PLUGIN_DIRS = ("scienceStack_grok", "cppBridge_grok", "fortranBridge_grok", "theoryExtractor_grok")
 
 

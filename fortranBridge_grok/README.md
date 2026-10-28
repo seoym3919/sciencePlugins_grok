@@ -5,7 +5,7 @@
 
 **fortranBridge** is a Grok plugin engineered to **translate legacy and modern Fortran codebases, directories, and routines (FORTRAN 66/77/90/95/2003) into idiomatic, high-performance C++ (C++17/20) and vectorized scientific Python (NumPy, SciPy, Numba).**
 
-It operates on entire codebase directories by default, automating the most error-prone aspects of scientific code migration: **topological dependency linking (`MODULE`, `USE`, `CALL`), 1-based to 0-based array subscript offsets, COMMON block encapsulation, spaghetti GOTO deconstruction, CMakeLists.txt/Python package generation, and closed-loop floating-point equivalence verification ($L_2 < 10^{-12}$).**
+It operates on entire codebase directories by default, automating the most error-prone aspects of scientific code migration: **topological dependency linking (`MODULE`, `USE`, `CALL`), 1-based to 0-based array subscript offsets, COMMON block encapsulation, spaghetti GOTO deconstruction, CMakeLists.txt/Python package generation, and closed-loop equivalence verification. `scripts/port_completeness.py` requires every equation to be translated, every procedure to have a bitwise-identical unit test, and one bitwise-identical regression of the whole original mathematics. If those values differ, investigate the translation.**
 
 ---
 
@@ -42,7 +42,7 @@ In the Grok session, interact directly with Fortran translation and auditing ski
 | **`/fortranbridge:audit-indexing`** | Rigorous numerical audit of 1-based vs 0-based subscripts, memory layout, and slice ranges across files. | `/fortranbridge:audit-indexing Audit array subscripts across src/` |
 | **`/fortranbridge:encapsulate-common`**| Encapsulates legacy `COMMON` blocks and `EQUIVALENCE` into thread-safe structs/dataclasses. | `/fortranbridge:encapsulate-common src/` |
 | **`/fortranbridge:restructure-goto`** | De-spaghettifies backward loops, computed `GOTO`s, and arithmetic `IF`s into structured control flow. | `/fortranbridge:restructure-goto legacy_solver.f` |
-| **`/fortranbridge:verify-translation`**| Compares the Fortran program's output file with the translation's output (text with Fortran `D` exponents, or `.npy`) and exits non-zero unless relative $L_2$ and $L_\infty$ are both $\le 10^{-12}$. Each run is logged with file hashes (`.verification/log.jsonl`); a tolerance loosened after a failure on unchanged files is withheld (exit 3). | `/fortranbridge:verify-translation --ref fortran.out --test python.out` |
+| **`/fortranbridge:verify-translation`**| Compares the Fortran program's output file with the translation's output (text with Fortran `D` exponents, or `.npy`) elementwise (`atol + rtol\|ref\|`, ULP budget, zero sign bit; rtol default `1e-12`). A pass must name the Fortran source, the translated source and the inputs. Each run is logged with file hashes (`.verification/log.jsonl`); a tolerance loosened after a failure on unchanged files is withheld (exit 3) until a tolerance-approvals file names that failed line. | `/fortranbridge:verify-translation --ref fortran.out --test python.out` |
 | **`/fortranbridge:decompile-format`** | Translates Fortran `FORMAT` descriptors into C++20 `std::format` and Python f-strings. | `/fortranbridge:decompile-format 100 FORMAT(1X, 'E=', 1PE15.7)` |
 | **`/fortranbridge:infer-intents`** | Performs dataflow analysis to infer parameter intents (`const T&` in C++, return tuples in Python). | `/fortranbridge:infer-intents src/` |
 
@@ -50,7 +50,7 @@ In the Grok session, interact directly with Fortran translation and auditing ski
 
 Grok automatically delegates tasks across specialized subagents:
 - **`fortran-translator`** (inherits the session model): Master translation coordinator. Ingests entire directories, coordinates multi-file DAG linking, and modernizes Fortran into C++17/20 or vectorized Python.
-- **`indexing-auditor`** (inherits the session model): Mathematical and numerical offset auditor ($L_2 < 10^{-12}$).
+- **`indexing-auditor`** (inherits the session model): Mathematical and numerical offset auditor. Equivalence is the elementwise verifier; a complete port also requires `port_completeness.py`.
 
 #### Method C: Standalone Zero-Token CLI (Offline Execution)
 
@@ -115,7 +115,7 @@ Decades of mission-critical scientific software exist in legacy Fortran. Manual 
               │
               ├──► [f2py_harness]            ──► Automated Direct f2py vs. Python Assertions
               │
-              └──► [indexing-auditor]        ──► Validates 0-based bounds & Relative L_2 Error < 1e-12
+              └──► [indexing-auditor]        ──► Validates 0-based bounds; port_completeness.py checks the whole port
 ```
 
 ---
@@ -125,7 +125,7 @@ Decades of mission-critical scientific software exist in legacy Fortran. Manual 
 | Subagent | Model | Role |
 |---|---|---|
 | [`fortran-translator`](./agents/fortran-translator.md) | inherits the session model | Lead translation architect. Manages AST decomposition, C++17/20 & vectorized Python generation, interface intents, and multi-file workflows. |
-| [`indexing-auditor`](./agents/indexing-auditor.md) | inherits the session model | Mathematical & numerical auditor. Verifies 0-based offsets, memory stride order, and relative error norms ($L_2 < 10^{-12}$). |
+| [`indexing-auditor`](./agents/indexing-auditor.md) | inherits the session model | Mathematical and numerical auditor. Verifies 0-based offsets and memory stride order. |
 
 ---
 

@@ -21,7 +21,7 @@ It flags matrix inversion (error), cancellation patterns, float32, truncated pi 
 without a seed (`UNSEEDED_GENERATOR`), seeds taken from the clock, process id or OS entropy (`NONDETERMINISTIC_SEED`),
 and sources that cannot be seeded (`NONDETERMINISTIC_SOURCE`). Seed where the draws are made; a seed set in another
 file looks unseeded to the scanner. It does not see JAX keys (deterministic), TensorFlow or scikit-learn defaults,
-set/dict ordering or thread scheduling: use `check_against_reference.py run ... --repeat 2` to catch a solver whose
+set/dict ordering or thread scheduling: `check_against_reference.py run` already calls the solver twice (`--repeat` default 2) to catch a solver whose
 answers actually differ between identical calls.
 
 ## Vulnerability Patterns & Mitigations

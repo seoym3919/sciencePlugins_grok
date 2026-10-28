@@ -15,7 +15,7 @@ It operates on entire codebase directories by default, automating the most compl
 - **Linear Algebra**: BLAS (`dgemm`, `ddot`, `dnrm2`), LAPACK (`dgesv`), and Eigen (`MatrixXd`, `Vector3d`, `.solve()`) $\to$ `numpy.linalg` / `scipy.linalg`.
 - **Boost C++ Libraries**: `boost::math` special functions $\to$ `scipy.special`, `boost::multi_array` $\to$ `np.ndarray`, `boost::random` $\to$ `np.random`.
 - **Formatted I/O Decompilation**: `printf`, `sprintf`, `fprintf`, and `std::cout` $\to$ Python 3 f-strings.
-- **Closed-Loop Verification**: Validating equivalence within machine precision ($L_2 < 10^{-12}$).
+- **Closed-Loop Verification**: Elementwise numerical equivalence at the verifier's default budget, plus `scripts/port_completeness.py`, which requires every equation to be translated, every function to have a bitwise-identical unit test, and one bitwise-identical regression of the whole original mathematics. If those values differ, investigate the translation.
 
 ---
 
@@ -57,7 +57,7 @@ In the Grok session, interact directly with C/C++ modernization skills targeting
 | **`/cppbridge:modernize-boost`** | Maps `boost::math` special functions and `boost::multi_array` to SciPy and NumPy. | `/cppbridge:modernize-boost src/special_functions/` |
 | **`/cppbridge:decompile-printf`** | Converts `printf`, `sprintf`, `fprintf`, and `std::cout` chains into Python 3 f-strings. | `/cppbridge:decompile-printf src/logger.cpp` |
 | **`/cppbridge:benchmark-cpp-python`** | Measures speedups and benchmarks scalar Python vs. vectorized NumPy vs. Numba JIT. | `/cppbridge:benchmark-cpp-python solver.py` |
-| **`/cppbridge:verify-cpp-python`** | Closed-loop equivalence tester: compares the C/C++ output with the Python output (`.npy` or text) and exits non-zero unless relative $L_2$ and relative $L_\infty$ are both $\le 10^{-12}$. Each run is logged with file hashes (`.verification/log.jsonl`); a tolerance loosened after a failure on unchanged files is withheld (exit 3). | `/cppbridge:verify-cpp-python --ref c_out.npy --test py_out.npy` |
+| **`/cppbridge:verify-cpp-python`** | Closed-loop equivalence tester: compares the C/C++ output with the Python output (`.npy` or text) elementwise (`atol + rtol\|ref\|`, ULP budget, zero sign bit; rtol default `1e-12`). A pass must name the reference source, the translated source and the inputs. Each run is logged with file hashes (`.verification/log.jsonl`); a tolerance loosened after a failure on unchanged files is withheld (exit 3) until a tolerance-approvals file names that failed line. | `/cppbridge:verify-cpp-python --ref c_out.npy --test py_out.npy` |
 
 #### Method B: Subagent Autonomous Orchestration
 
@@ -115,7 +115,7 @@ python3 scripts/cpp_bridge_cli.py --self-test
               │
               ├──► [cpp_python_benchmarker]   ──► Scalar vs. NumPy vs. Numba Performance Profiler
               │
-              ├──► [cpp_python_verifier]      ──► Closed-Loop Equivalence: L_2, L_inf < 1e-12
+              ├──► [cpp_python_verifier]      ──► Elementwise equivalence, then port_completeness.py
               │
               └──► Modern Scientific Python Module (.py) / Native C-Extension (.so)
 ```

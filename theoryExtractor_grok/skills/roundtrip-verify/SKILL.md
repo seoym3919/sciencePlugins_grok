@@ -32,8 +32,10 @@ rejected. **It does not verify your code.**
 
 ## Verdict, exit status and what to report
 
-- **Pass rule:** relative $L_2 \le$ `--tol` **and** relative $L_\infty \le$ `--tol` over all points.
-- **Always a failure:** no inputs, a function that raises, outputs of different length, no output values, any NaN or Inf.
+- **Pass rule:** each trial, on its own, satisfies `|refactored - legacy| <= atol + rtol*|legacy|` (rtol is `--tol`, default 1e-12; atol 0), the float64 ULP budget, and the zero sign bit. A trial that returns no numbers fails. Pooled relative L2 and Linf are printed and are not the verdict.
+- **Reproducibility:** each function is called twice. A difference at atol 0 and rtol 0, including +0 versus -0, is "not reproducible".
+- **Probes:** `--random` also evaluates a fixed set (the all-lo corner, the value just below each hi, a zero where the range contains 0, and ±2^k for k = 0..7 where that value lies in range). `inputs_sha256` stays the hash of the random trials. `probes_sha256` is the hash of that fixed set.
+- **Always a failure:** no inputs, a function that raises, outputs of different length, no output values, any NaN or Inf, or a trial that is not reproducible.
 - **Exit status:** 0 compared and equivalent; 1 compared and different (or a function failed); 2 nothing compared
   (missing or invalid arguments, or a pass whose evidence could not be recorded); 3 verdict withheld (see below).
 - **Report to the user:** say "equivalent" only if the exit status was 0, and quote the status, the number of points
@@ -53,10 +55,7 @@ Every comparison is appended as one line to `./.verification/log.jsonl` (`--evid
 `--no-evidence` to skip it): the verdict, the tolerance, and the SHA-256 of both function files and the inputs file. Lines are hash-chained; check them with
 `python3 "<plugin-root>/scripts/verification_evidence.py" verify`.
 
-- **Exit 3, verdict withheld:** the tolerance is larger than in the previous *failed* run of the same legacy/refactored pair and none of the
-  files changed. That is "raise the tolerance until it passes". Fix the code; or, if the earlier tolerance really was wrong, rerun
-  with `--justify "<why>"` and tell the user, quoting the reason. Never invent a justification to get past the exit code. If a
-  file did change, the run is allowed and only flagged. Repeating the command does not release it, and files named with `--subject` make the evidence stale when they change but cannot release it. A new `--evidence-dir` starts an empty history; a local log cannot prevent that, so a clean re-run in CI is the gate.
+- **Exit 3, verdict withheld:** the tolerance is looser than in the previous *failed* run of the same legacy/refactored pair (including a dropped numeric key) and the primary files did not change. Fix the code. A `--justify` sentence is recorded and does not release the verdict. Release needs `tolerance-approvals.json` (schema `verification-tolerance-approvals/1`) naming the check key, the SHA-256 of the previous failed log line, the old tolerance, the new tolerance, and a reason of at least 10 characters. If a primary file did change, the run is allowed and only flagged. Repeating the command does not release it, and files named with `--subject` cannot release it. A new `--evidence-dir` starts an empty history; a clean re-run in CI is the gate.
 - If the log cannot be written, a pass becomes exit 2 (a pass without evidence is not a pass); a failure stays 1.
 - Before telling the user the result is equivalent, `python3 "<plugin-root>/scripts/verification_evidence.py" fresh --subject <file>`
   must exit 0: the latest record for that file is a pass and the file is unchanged since. A stale or missing record is not evidence.

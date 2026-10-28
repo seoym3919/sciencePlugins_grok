@@ -1,6 +1,6 @@
 {
   "name": "fortranbridge",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Translates legacy FORTRAN (66/77/90/95/2003) into modern, high-performance C++ (C++17/20, Eigen, OpenMP) or vectorized scientific Python (NumPy, SciPy, Numba), with automated 0-based offset conversion, memory layout transposition, COMMON block encapsulation, and numerical equivalence verification.",
   "author": {
     "name": "scienceStack Scientific Team"

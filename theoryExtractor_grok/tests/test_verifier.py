@@ -25,6 +25,22 @@ VERIFIER = ROOT / "scripts" / "roundtrip_verifier.py"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import roundtrip_verifier as rv  # noqa: E402
+import verification_evidence as ve  # noqa: E402
+
+
+def tolerance_at(rtol):
+    lim = ve.limits("float64", rtol=rtol)
+    return {"rtol": lim["rtol"], "atol": lim["atol"], "max_ulp": lim["max_ulp"]}
+
+
+def write_approval(directory: Path, rtol: float, reason: str):
+    log = directory / ".verification" / "log.jsonl"
+    records, _problems = ve.read_log(log)
+    previous = next(r for r in reversed(records) if r.get("exit_status") != 3 and r.get("passed") is False)
+    payload = {"schema": ve.APPROVAL_SCHEMA, "approvals": [{
+        "key": previous["key"], "prev": previous["_line"], "old_tolerance": previous["tolerance"],
+        "new_tolerance": tolerance_at(rtol), "reason": reason}]}
+    (log.parent / "tolerance-approvals.json").write_text(json.dumps(payload))
 
 LEGACY = "def f(x, y):\n    return [2.0 * x + y, x * y]\n"
 SAME = "def f(x, y):\n    return [y + x + x, y * x]\n"                  # algebraically equal, different rounding order
@@ -80,6 +96,9 @@ class RoundtripCli(unittest.TestCase):
         self.assertEqual(ra["inputs_sha256"], rb["inputs_sha256"])
         self.assertEqual(ra["norms"], rb["norms"])
         self.assertNotEqual(ra["inputs_sha256"], rc["inputs_sha256"])
+        self.assertEqual(ra["probes_sha256"], rb["probes_sha256"])
+        self.assertEqual(ra["probes_sha256"], rc["probes_sha256"])
+        self.assertEqual(len(ra["probes_sha256"]), 64)
 
     def test_function_that_raises_fails_with_reason(self):
         done = self.run_pair(RAISES, "--inputs", str(self.inputs))
@@ -94,6 +113,12 @@ class RoundtripCli(unittest.TestCase):
 
     def test_output_length_difference_fails(self):
         self.assertEqual(self.run_pair(SHORT, "--inputs", str(self.inputs)).returncode, 1)
+
+    def test_a_function_that_changes_between_calls_is_not_reproducible(self):
+        flicker = "def f(x, y):\n    f.n = getattr(f, 'n', 0) + 1\n    return [2.0 * x + y + (0.0 if f.n % 2 else 1.0)]\n"
+        done = self.run_pair(flicker, "--inputs", str(self.inputs), "--no-evidence")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("not reproducible", done.stdout)
 
     def test_functions_returning_nothing_fail(self):
         done = self.run_pair(NOTHING, "--inputs", str(self.inputs), legacy_source=NOTHING)
@@ -250,7 +275,7 @@ class EvidenceCli(unittest.TestCase):
         self.assertEqual(self.cli("--tol", "1e-3").returncode, 0)
         (record,) = self.records()
         self.assertEqual((record["tool"], record["plugin"], record["kind"]), ("roundtrip_verifier", "theoryextractor", "roundtrip"))
-        self.assertEqual((record["passed"], record["exit_status"], record["tolerance"]), (True, 0, {"tol": 1e-3}))
+        self.assertEqual((record["passed"], record["exit_status"], record["tolerance"]), (True, 0, tolerance_at(1e-3)))
         expected = {n: hashlib.sha256((self.dir / n).read_bytes()).hexdigest() for n in ("legacy.py", "refactored.py", "inputs.json")}
         self.assertEqual({s["path"]: s["sha256"] for s in record["subjects"]}, expected)
         self.assertEqual((record["detail"]["trials"], len(record["detail"]["inputs_sha256"])), (3, 64))
@@ -280,10 +305,18 @@ class EvidenceCli(unittest.TestCase):
         throwaway.write_text(str(os.getpid()))
         self.assertEqual(self.cli("--tol", "1e-3", "--subject", str(throwaway)).returncode, 3)
 
-    def test_a_justification_releases_it_and_is_recorded(self):
+    def test_a_sentence_does_not_release_a_loosened_tolerance(self):
         self.cli()
-        self.assertEqual(self.cli("--tol", "1e-3", "--justify", "legacy code is single precision").returncode, 0)
-        self.assertEqual(self.records()[-1]["justification"], "legacy code is single precision")
+        done = self.cli("--tol", "1e-3", "--justify", "legacy code is single precision")
+        self.assertEqual(done.returncode, 3)
+        self.assertIn("justify_not_an_approval", self.records()[-1]["flags"])
+
+    def test_a_matching_approval_releases_it_and_is_recorded(self):
+        self.cli()
+        reason = "approved relaxation: legacy code is single precision"
+        write_approval(self.dir, 1e-3, reason)
+        self.assertEqual(self.cli("--tol", "1e-3").returncode, 0)
+        self.assertEqual(self.records()[-1]["justification"], reason)
 
     def test_editing_the_refactored_function_is_a_fix_not_a_workaround(self):
         self.cli()

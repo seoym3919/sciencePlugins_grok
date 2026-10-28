@@ -35,4 +35,4 @@ Your primary mandate is **codebase-wide modernization**. When given a directory 
    - Request theoretical 0-based indexing and stride audits from [`indexing-auditor`](./indexing-auditor.md).
 
 4. **Preserve Mathematical Fidelity**:
-   - Guarantee that floating-point precisions (`DOUBLE PRECISION` -> `double`) and convergence tolerances match the original algorithm exactly ($L_2 < 10^{-12}$).
+   - Keep floating-point precisions (`DOUBLE PRECISION` -> `double`) and the original algorithm's tolerances. Do not claim the port is complete unless `python3 "<plugin-root>/scripts/port_completeness.py" --target cpp|python` exits 0 (rules/directives.md item 4). Every original equation is translated, every procedure other than a `PROGRAM` has a bitwise unit test, and the regression record is bitwise identical (atol 0 and max_ulp 0). If the values differ, investigate the translation. A looser tolerance, a justification sentence, or a tolerance approval does not pass that check.

@@ -28,6 +28,8 @@ from typing import Callable, Dict, Any, List, Tuple, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verification_evidence as ve  # noqa: E402
 
+CHECKER_VERSION = "2"
+
 
 def fresh_bytecode_cache() -> None:
     """Give this process an empty bytecode cache.
@@ -154,6 +156,21 @@ def _failed(tolerance: float, trials: int, error: str, records: Optional[List[Di
             "norms": None, "sample_records": records or [], "error": error}
 
 
+def _call_twice(fn: Callable, args: Tuple[Any, ...]) -> Tuple[List[float], List[float]]:
+    """Each executed function is called twice. A difference at atol=0, rtol=0, including the zero sign bit, is not reproducible."""
+    first = flatten_numeric(fn(*args))
+    second = flatten_numeric(fn(*args))
+    return first, second
+
+
+def _exactly_same(left: List[float], right: List[float]) -> bool:
+    if len(left) != len(right) or not left:
+        return False
+    if not all(math.isfinite(v) for v in left + right):
+        return False
+    return ve.compare_vectors(left, right, rtol=0.0, atol=0.0, max_ulp=0, bits=64)["passed"]
+
+
 def verify_equivalence(
     legacy_fn: Callable,
     refactored_fn: Callable,
@@ -163,50 +180,68 @@ def verify_equivalence(
     r"""
     Execute legacy and refactored functions across test inputs and verify mathematical equivalence.
 
-    Never reports success without evidence: no inputs, no output values, a function that raises, outputs of
-    different length, or any NaN/Inf in either output is a failure with the reason in "error". Pass requires
-    Rel L_2 <= tolerance AND Rel L_inf <= tolerance over all evaluated points.
+    Each trial is judged on its own: |refactored - legacy| <= atol + rtol |legacy| (atol 0), within the float64
+    ULP budget, and +0 versus -0 fails. A trial that returns no numbers fails. Pooled relative L2 and Linf are
+    reported and are not the verdict. Each function is called twice; a difference is "not reproducible".
     """
     if not test_inputs:
         return _failed(tolerance, 0, "No test inputs: nothing was evaluated")
+    try:
+        lim = ve.limits("float64", rtol=tolerance)
+    except ValueError as exc:
+        return _failed(tolerance, len(test_inputs), str(exc))
     all_y_legacy: List[float] = []
     all_y_refactored: List[float] = []
     sample_records: List[Dict[str, Any]] = []
+    trial_failures = 0
 
     for idx, args in enumerate(test_inputs):
         if not isinstance(args, (list, tuple)):
             args = (args,)
         try:
-            flat_leg = flatten_numeric(legacy_fn(*args))
-            flat_ref = flatten_numeric(refactored_fn(*args))
-            local_norms = compute_error_norms(flat_leg, flat_ref)
+            leg_a, leg_b = _call_twice(legacy_fn, args)
+            ref_a, ref_b = _call_twice(refactored_fn, args)
         except Exception as exc:            # a crash or a shape difference on any input is a discrepancy
             return _failed(tolerance, len(test_inputs),
                            f"trial {idx} (args {list(args)!r}): {type(exc).__name__}: {exc}", sample_records)
-        if not all(math.isfinite(v) for v in flat_leg + flat_ref):
+        if not leg_a or not ref_a or not leg_b or not ref_b:
+            return _failed(tolerance, len(test_inputs),
+                           f"trial {idx} (args {list(args)!r}): returned no numbers: nothing was compared", sample_records)
+        if not all(math.isfinite(v) for v in leg_a + leg_b + ref_a + ref_b):
             return _failed(tolerance, len(test_inputs),
                            f"trial {idx} (args {list(args)!r}): non-finite value (NaN or Inf) in an output", sample_records)
-        all_y_legacy.extend(flat_leg)
-        all_y_refactored.extend(flat_ref)
+        if len(leg_a) != len(leg_b) or len(ref_a) != len(ref_b) or not _exactly_same(leg_a, leg_b) or not _exactly_same(ref_a, ref_b):
+            return _failed(tolerance, len(test_inputs),
+                           f"trial {idx} (args {list(args)!r}): not reproducible", sample_records)
+        if len(leg_a) != len(ref_a):
+            return _failed(tolerance, len(test_inputs),
+                           f"trial {idx} (args {list(args)!r}): Dimension mismatch: true output length {len(leg_a)} "
+                           f"!= test output length {len(ref_a)}", sample_records)
+        compared = ve.compare_vectors(leg_a, ref_a, rtol=lim["rtol"], atol=lim["atol"],
+                                      max_ulp=int(lim["max_ulp"]), bits=int(lim["bits"]))
+        local_norms = compute_error_norms(leg_a, ref_a)
+        trial_failures += int(not compared["passed"])
+        all_y_legacy.extend(leg_a)
+        all_y_refactored.extend(ref_a)
         sample_records.append({
             "sample_index": idx,
             "args": [str(a) if not isinstance(a, (int, float)) else a for a in args],
             "rel_l2": local_norms.get("rel_l2"),
-            "linf_abs": local_norms.get("linf_abs")
+            "linf_abs": local_norms.get("linf_abs"),
+            "passed": bool(compared["passed"]),
         })
 
-    if not all_y_legacy:
-        return _failed(tolerance, len(test_inputs), "Both functions returned no numbers: nothing was compared", sample_records)
     total_norms = compute_error_norms(all_y_legacy, all_y_refactored)
-    passed = (total_norms["rel_l2"] <= tolerance) and (total_norms["rel_linf"] <= tolerance)
-
     return {
-        "passed": passed,
-        "tolerance": tolerance,
+        "passed": trial_failures == 0,
+        "tolerance": lim["rtol"],
+        "atol": lim["atol"],
+        "max_ulp": int(lim["max_ulp"]),
         "total_points_evaluated": total_norms["n_points"],
         "num_trials": len(test_inputs),
         "norms": total_norms,
         "sample_records": sample_records,
+        "runtime": ve.pin_runtime_env(),
     }
 
 
@@ -225,8 +260,7 @@ def inputs_from_file(path: str) -> List[Any]:
     return data
 
 
-def random_inputs(spec: str, trials: int, seed: int) -> List[Tuple[float, ...]]:
-    r"""Seeded uniform samples. `spec` is 'lo:hi,lo:hi,...', one range per positional argument."""
+def _ranges(spec: str) -> List[Tuple[float, float]]:
     ranges = []
     for part in spec.split(","):
         lo, sep, hi = part.partition(":")
@@ -237,6 +271,37 @@ def random_inputs(spec: str, trials: int, seed: int) -> List[Tuple[float, ...]]:
         if not sep or not (math.isfinite(low) and math.isfinite(high)) or not low < high:
             raise ValueError(f"--random range {part!r} must be finite with lo < hi")
         ranges.append((low, high))
+    return ranges
+
+
+def fixed_probes(spec: str) -> List[Tuple[float, ...]]:
+    """Corners and signed powers of two inside each --random range. Uniform sampling is [lo, hi)."""
+    ranges = _ranges(spec)
+
+    def clip(value: float) -> Tuple[float, ...]:
+        return tuple(value if lo <= value < hi else lo for lo, hi in ranges)
+
+    probes = [
+        tuple(lo for lo, _hi in ranges),
+        tuple(math.nextafter(hi, lo) for lo, hi in ranges),
+        tuple(0.0 if lo <= 0.0 < hi else lo for lo, hi in ranges),
+    ]
+    for k in range(8):
+        power = math.ldexp(1.0, k)
+        probes.append(clip(power))
+        probes.append(clip(-power))
+    unique: List[Tuple[float, ...]] = []
+    seen = set()
+    for probe in probes:
+        if probe not in seen:
+            seen.add(probe)
+            unique.append(probe)
+    return unique
+
+
+def random_inputs(spec: str, trials: int, seed: int) -> List[Tuple[float, ...]]:
+    r"""Seeded uniform samples. `spec` is 'lo:hi,lo:hi,...', one range per positional argument."""
+    ranges = _ranges(spec)
     if not 1 <= trials <= 1_000_000:
         raise ValueError("--trials must be between 1 and 1000000")
     rng = random.Random(seed)
@@ -326,6 +391,45 @@ def run_self_tests() -> Dict[str, Any]:
     res2 = verify_equivalence(_legacy_kepler_solve, _modular_kepler_solve, kepler_inputs, tolerance=1e-12)
     results["kepler_equation"] = res2
 
+    # Closed forms. These are not a second copy of the candidate loops.
+    # Plummer, G=1, m=1, a=0, (x,y,z)=(1,0,0): denom = 1, Phi = -1, acceleration = (-1, 0, 0).
+    plummer_expected = (-1.0, -1.0, 0.0, 0.0)
+    plummer_ok = True
+    for fn in (_legacy_plummer_gravity, _modular_physics_plummer):
+        got = fn(1.0, 0.0, 0.0, 1.0, 0.0, G=1.0)
+        if tuple(float(v) for v in got) != plummer_expected:
+            plummer_ok = False
+    results["plummer_closed_form"] = {"passed": plummer_ok, "tolerance": 0.0, "num_trials": 1,
+                                      "norms": compute_error_norms(list(plummer_expected), list(plummer_expected)) if plummer_ok
+                                      else None,
+                                      "error": None if plummer_ok else "Plummer at (1,0,0), G=m=1, a=0 is not (-1,-1,0,0)"}
+
+    # Kepler e=0, M=0.5: E=0.5 is the exact root (the Newton step is zero).
+    kepler_expected = 0.5
+    kepler_ok = all(fn(0.5, 0.0) == kepler_expected for fn in (_legacy_kepler_solve, _modular_kepler_solve))
+    results["kepler_circular"] = {"passed": kepler_ok, "tolerance": 0.0, "num_trials": 1,
+                                  "norms": compute_error_norms([kepler_expected], [kepler_expected]) if kepler_ok else None,
+                                  "error": None if kepler_ok else "e=0, M=0.5 did not return E=0.5"}
+
+    # Independent bisection of M = E - e sin E, not the Newton functions above.
+    eccentricity, mean_anomaly = 0.5, 1.0
+    lo, hi = 0.0, math.pi
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if mid - eccentricity * math.sin(mid) - mean_anomaly > 0.0:
+            hi = mid
+        else:
+            lo = mid
+    bisected = 0.5 * (lo + hi)
+    newton = _modular_kepler_solve(mean_anomaly, eccentricity)
+    residual_b = abs(bisected - eccentricity * math.sin(bisected) - mean_anomaly)
+    residual_n = abs(newton - eccentricity * math.sin(newton) - mean_anomaly)
+    bisection_ok = residual_b < 1e-12 and residual_n < 1e-12 and abs(newton - bisected) < 1e-12
+    shifted = newton + 1e-6
+    residual_bad = abs(shifted - eccentricity * math.sin(shifted) - mean_anomaly)
+    results["kepler_bisection"] = {"passed": bisection_ok and residual_bad > 1e-12, "tolerance": 1e-12, "num_trials": 1,
+                                   "norms": compute_error_norms([bisected], [newton]),
+                                   "error": None if bisection_ok else "Newton and bisection disagree, or the residual is not under 1e-12"}
     return results
 
 
@@ -406,6 +510,7 @@ def main():
 
     args = parser.parse_args()
     fresh_bytecode_cache()
+    ve.pin_runtime_env()
 
     if args.self_test:
         print("[roundtrip_verifier] Running built-in scientific benchmarks...")
@@ -447,6 +552,7 @@ def main():
 
     try:
         trials = inputs_from_file(args.inputs) if args.inputs else random_inputs(args.random, args.trials, args.seed)
+        probes = [] if args.inputs else fixed_probes(args.random)
         legacy_fn = load_callable(args.legacy)
         refactored_fn = load_callable(args.refactored)
     except (ValueError, ImportError, AttributeError, OSError, SyntaxError) as exc:
@@ -456,32 +562,41 @@ def main():
 
     print(f"Loaded legacy function: {legacy_fn.__name__}")
     print(f"Loaded refactored function: {refactored_fn.__name__}")
-    print(f"Evaluating {len(trials)} trials ({'inputs file' if args.inputs else 'seed %d' % args.seed})")
+    print(f"Evaluating {len(trials)} trials ({'inputs file' if args.inputs else 'seed %d' % args.seed})"
+          + (f" plus {len(probes)} fixed probes" if probes else ""))
 
-    result = verify_equivalence(legacy_fn, refactored_fn, trials, args.tol)
+    result = verify_equivalence(legacy_fn, refactored_fn, list(probes) + list(trials), args.tol)
     report = format_markdown_report(result, args.legacy, args.refactored)
     inputs_sha = hashlib.sha256(json.dumps(trials, sort_keys=True).encode()).hexdigest()
+    probes_sha = hashlib.sha256(json.dumps(probes, sort_keys=True).encode()).hexdigest() if probes else None
+    lim = ve.limits("float64", rtol=args.tol) if result.get("norms") is not None or result.get("max_ulp") else {}
+    if result.get("max_ulp") is not None:
+        recorded_tol = {"rtol": result["tolerance"], "atol": result["atol"], "max_ulp": result["max_ulp"]}
+    else:
+        recorded_tol = {"rtol": args.tol, "atol": 0.0, "max_ulp": int(lim["max_ulp"]) if lim else 0}
     base = ve.log_path(args.evidence_dir).parent.parent
     sources = [source_file(legacy_fn), source_file(refactored_fn)] + ([args.inputs] if args.inputs else [])
     evidence = ve.record_cli(
         args, tool="roundtrip_verifier", plugin="theoryextractor", kind="roundtrip", name="legacy_vs_refactored",
         key="roundtrip:" + "|".join(ve.subject(p, base)["path"] for p in sources[:2]) + f":{args.legacy}|{args.refactored}",
-        passed=result["passed"], tolerance={"tol": args.tol}, subject_paths=sources,
-        detail={"trials": len(trials), "inputs_sha256": inputs_sha, "seed": None if args.inputs else args.seed,
-                "points": result.get("total_points_evaluated")})
+        passed=result["passed"], tolerance=recorded_tol, subject_paths=sources,
+        detail={"checker_version": CHECKER_VERSION, "trials": len(trials), "inputs_sha256": inputs_sha,
+                "probes_sha256": probes_sha, "seed": None if args.inputs else args.seed,
+                "points": result.get("total_points_evaluated"), "runtime": ve.pin_runtime_env()})
     if evidence and not evidence.get("error"):
         report += f"\n\nEvidence appended to `{evidence['log']}` (exit status {evidence['exit_status']})."
         if "tolerance_loosened_after_failure" in evidence["flags"]:
             report += "\nThe tolerance is looser than in the previous failed run of this check."
         if evidence["withheld"]:
-            report += "\n**Verdict withheld**: loosened after a failure on unchanged files; add --justify \"reason\"."
+            report += ("\n**Verdict withheld**: loosened after a failure on unchanged files. "
+                       "A --justify sentence does not release it; add a tolerance-approvals.json entry.")
     print(report)
     if args.report:
         with open(args.report, "w", encoding="utf-8") as handle:
             handle.write(report)
     if args.json:
         record = dict(result, legacy=args.legacy, refactored=args.refactored,
-                      seed=None if args.inputs else args.seed, inputs_sha256=inputs_sha)
+                      seed=None if args.inputs else args.seed, inputs_sha256=inputs_sha, probes_sha256=probes_sha)
         with open(args.json, "w", encoding="utf-8") as handle:
             json.dump(record, handle, indent=2)
     sys.exit(ve.finish("roundtrip_verifier", result["passed"], evidence))

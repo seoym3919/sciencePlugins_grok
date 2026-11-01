@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 r"""
-hook_record_edit.py - PostToolUse hook for Write, Edit and MultiEdit: remember which project files this session changed.
+hook_record_edit.py - PostToolUse hook: remember which project files this session changed, and the newest evidence-log line
+it has seen.
 
 The stop gate (hook_stop_gate.py) needs to know what was edited in THIS session; the evidence log says what was verified
 and when, not who changed a file afterwards. This hook only records: it never blocks (a PostToolUse hook cannot) and prints
 nothing. It acts only in opted-in git projects (see hook_common.py) and ignores documentation, caches and .verification/.
+
+It also runs after Bash, because that is where checks run: the stop gate can notice a log line that disappeared only if the
+line was seen first. A single shell command that both runs a check and removes its record is not seen.
 
 A failure to record is not silent: the script exits 1 with the error on stderr, which Grok shows as a hook error.
 State lives in ~/.cache/sciencestack/hooks/<session id>.json ($SCIENCESTACK_STATE_DIR overrides it).
@@ -22,8 +26,24 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hook_common as hc  # noqa: E402
 
 
+def remember_after_shell(payload) -> bool:
+    """After a shell command: refresh the head of every project this session knows, and of the one it ran in."""
+    session = payload.get("session_id")
+    state = hc.load_state(session)
+    roots = {Path(text) for text in (state.get("log_heads") or {})}
+    here = hc.project_root(Path(payload.get("cwd") or os.getcwd()))
+    if hc.opted_in(here):
+        roots.add(here.resolve())
+    changed = [hc.remember_log_head(state, root) for root in sorted(roots)]
+    if any(changed):
+        hc.save_state(session, state)
+    return any(changed)
+
+
 def record(payload) -> bool:
     payload = hc.normalize_tool_payload(payload)
+    if payload.get("tool_name") == "Bash":
+        return remember_after_shell(payload)
     tool_input = payload.get("tool_input")
     if payload.get("tool_name") not in ("Write", "Edit", "MultiEdit") or not isinstance(tool_input, dict):
         return False
@@ -46,6 +66,7 @@ def record(payload) -> bool:
     state = hc.load_state(session)
     edited = state.setdefault("edited", {}).setdefault(str(root.resolve()), {})
     edited[rel] = edited.get(rel, 0) + 1
+    hc.remember_log_head(state, root.resolve())
     hc.save_state(session, state)
     return True
 

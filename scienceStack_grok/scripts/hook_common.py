@@ -15,7 +15,7 @@ Grok hook protocol (checked against the documentation, Grok 2.1.310):
 
 Fail closed only after this code is running: a script error is turned into an "ask" prompt that shows the error.
 Escape hatch for the person, not for an agent: SCIENCESTACK_HOOKS=off in Grok's environment turns the
-test/reference hooks into no-ops, and `grok plugin disable sciencestack` turns off everything.
+hooks into no-ops, and `grok plugin disable sciencestack` turns off everything.
 
 Opt-in: the test/reference protection and the stop gate act only in a git project that has already started using
 scienceStack verification, i.e. it contains reference-checks.json, test-ratchet-approvals.json or a .verification/
@@ -35,6 +35,14 @@ from typing import Any, Callable, Dict, Optional
 
 MARKERS = ("reference-checks.json", "test-ratchet-approvals.json", ".verification")
 MAX_FINDINGS_SHOWN = 8
+
+
+# bypassPermissions auto-approves an "ask". Grok's auto mode does not: an ask still reaches the person.
+UNATTENDED_MODES = {"bypassPermissions"}
+
+
+def unattended(payload: Dict[str, Any]) -> bool:
+    return payload.get("permission_mode") in UNATTENDED_MODES
 
 
 def hooks_disabled() -> bool:
@@ -179,6 +187,52 @@ def save_state(session_id: Any, state: Dict[str, Any]) -> None:
                 old.unlink()
         except OSError:
             pass
+
+
+def evidence_log(root: Path) -> Path:
+    """The evidence log of a project, as the stop gate reads it."""
+    directory = os.environ.get("VERIFICATION_EVIDENCE_DIR")
+    return Path(directory) / "log.jsonl" if directory else root / ".verification" / "log.jsonl"
+
+
+def _line_hashes(log: Path) -> list:
+    try:
+        return [hashlib.sha256(raw).hexdigest() for raw in log.read_bytes().split(b"\n") if raw.strip()]
+    except OSError:
+        return []
+
+
+def log_tail_problem(state: Dict[str, Any], root: Path) -> Optional[str]:
+    """Why the log no longer holds what this session saw, or None.
+
+    The hash chain of verification_evidence.py looks backwards, so dropping the newest lines leaves a valid log. The
+    session's memory of the newest line it saw covers that hole. Same design as fortranBridge's claim_guard.py."""
+    head = (state.get("log_heads") or {}).get(str(root))
+    if not head:
+        return None
+    log = evidence_log(root)
+    hashes = _line_hashes(log)
+    if len(hashes) >= head["records"] and head["last"] in hashes:
+        return None
+    return (f"the evidence log {log} shrank or its tail was rewritten since this session saw it ({head['records']} records -> "
+            f"{len(hashes)}); the local log is not evidence any more: re-run the checks")
+
+
+def remember_log_head(state: Dict[str, Any], root: Path, *, rebase: bool = False) -> bool:
+    """Remember the newest log line. A log that shrank keeps the old head until the stop gate has reported it (rebase=True).
+    Returns True if the state changed."""
+    if log_tail_problem(state, root) and not rebase:
+        return False
+    hashes = _line_hashes(evidence_log(root))
+    heads = state.setdefault("log_heads", {})
+    new = {"records": len(hashes), "last": hashes[-1]} if hashes else None
+    if heads.get(str(root)) == new or (new is None and str(root) not in heads):
+        return False
+    if new is None:
+        del heads[str(root)]
+    else:
+        heads[str(root)] = new
+    return True
 
 
 def counts_as_edit(rel: str) -> bool:

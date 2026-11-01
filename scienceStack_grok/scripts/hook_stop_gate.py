@@ -10,7 +10,9 @@ such project it reads the shared evidence log (./.verification/log.jsonl, or $VE
      changed since the run;
   B. a recorded test run (run_tests.py) that is no longer a fresh pass although a code file was edited this session;
   C. test files edited this session, in a project that uses test_ratchet.py (a ratchet record or an approvals file exists),
-     without a fresh passing ratchet run since.
+     without a fresh passing ratchet run since;
+  D. an evidence log that lost lines this session saw (see hook_common.log_tail_problem). This one needs no edit: a session
+     that only ran a check and dropped its record is reported too.
 
 It does not read what Claude says: the trigger is the files, so rewording cannot avoid it.
 
@@ -125,12 +127,19 @@ def decide(payload: Dict[str, Any]) -> Dict[str, Any]:
     state = hc.load_state(session)
     edited_by_root = state.get("edited") or {}
     problems: List[str] = []
-    for root_text, edited in sorted(edited_by_root.items()):
+    heads_changed = False
+    for root_text in sorted(set(edited_by_root) | set(state.get("log_heads") or {})):
         root = Path(root_text)
-        if not root.is_dir() or not hc.opted_in(root):
+        tail = hc.log_tail_problem(state, root) if hc.opted_in(root) else None
+        if tail:
+            problems.append(f"{root.name}: {tail}")
+        heads_changed = hc.remember_log_head(state, root, rebase=True) or heads_changed
+        if root_text not in edited_by_root or not root.is_dir() or not hc.opted_in(root):
             continue
-        for finding in findings_for(root, edited):
+        for finding in findings_for(root, edited_by_root[root_text]):
             problems.append(f"{root.name}: {finding}")
+    if heads_changed:
+        hc.save_state(session, state)
     if not problems:
         return {}
     digests = []

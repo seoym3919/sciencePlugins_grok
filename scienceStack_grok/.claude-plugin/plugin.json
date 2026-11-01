@@ -1,9 +1,9 @@
 {
   "name": "sciencestack",
-  "version": "0.21.1",
-  "description": "rigorous agent workflows for scientific coding, theoretical accuracy, equation provenance, and numerical stability in Grok.",
+  "version": "0.23.0",
+  "description": "Strict verification and validation for scientific and engineering code in Grok: reference benchmarks, order-of-convergence measurement, golden-data comparison, evidence logs and test ratchets, with equation provenance and numerical stability.",
   "author": {
-    "name": "Lauren Tan"
+    "name": "scienceStack Scientific Team"
   },
   "homepage": "https://github.com/seoym3919/sciencePlugins_grok",
   "repository": "https://github.com/seoym3919/sciencePlugins_grok",
@@ -13,12 +13,12 @@
     "scienceStack",
     "science-mode",
     "scientific-coding",
-    "scstack",
+    "verification",
+    "golden-data",
+    "convergence",
     "workflow",
     "principles",
-    "agent-style",
     "subagents",
-    "unslop",
     "grok"
   ]
 }

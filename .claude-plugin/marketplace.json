@@ -11,25 +11,25 @@
       "name": "cppbridge",
       "source": "./cppBridge_claude",
       "description": "Modernize and translate C/C++ scientific code into vectorized Python (NumPy/SciPy/Numba) or pybind11 extensions, with closed-loop equivalence verification.",
-      "version": "0.4.0"
+      "version": "0.7.0"
     },
     {
       "name": "fortranbridge",
       "source": "./fortranBridge_claude",
       "description": "Translate legacy Fortran (66/77/90/95/2003) into modern C++ or vectorized Python with 0-based offset conversion, COMMON block encapsulation, and numerical equivalence verification.",
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "name": "sciencestack",
       "source": "./scienceStack_claude",
       "description": "Rigorous workflows for scientific coding: equation provenance, dimensional consistency, numerical stability, and benchmark verification.",
-      "version": "0.22.0"
+      "version": "0.23.0"
     },
     {
       "name": "theoryextractor",
       "source": "./theoryExtractor_claude",
       "description": "Reverse-engineer scientific code in 8 languages into continuous equations (LaTeX), stencils, invariants, constants, and literature provenance.",
-      "version": "0.6.0"
+      "version": "0.7.0"
     },
     {
       "name": "crew",
@@ -41,7 +41,7 @@
       "name": "projectsharedmemory",
       "source": "./projectSharedMemory_claude",
       "description": "Team-shared project notes as committed Markdown files with an MCP server. Inert until a person enables it per project; blocks notes containing secrets.",
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ]
 }

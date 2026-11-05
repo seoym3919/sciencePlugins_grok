@@ -35,7 +35,7 @@
       "name": "crew",
       "source": "./crew_claude",
       "description": "Multi-agent crew: Claude (Opus) plans and reviews, Grok Build and Antigravity review read-only, a human approves, Grok implements in a git worktree, and Antigravity writes the LaTeX manual.",
-      "version": "0.4.2"
+      "version": "0.5.0"
     },
     {
       "name": "projectsharedmemory",

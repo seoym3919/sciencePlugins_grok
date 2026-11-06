@@ -48,6 +48,12 @@
       "source": "./researchGate_claude",
       "description": "Specification gate for research: in a project that opts in, no source file is edited until the user has answered the scientific questions and approved SPEC.md by typing APPROVE SPEC <code>.",
       "version": "0.1.0"
+    },
+    {
+      "name": "totalrecall",
+      "source": "./totalRecall_claude",
+      "description": "One masterMemory for Claude Code: collects every Claude memory on the machine, distils it into essential memory per topic with provenance, draws hierarchical mindmaps (Markdown + Mermaid and one offline HTML page), and recalls the matching topics on the first prompt of a session.",
+      "version": "0.1.0"
     }
   ]
 }

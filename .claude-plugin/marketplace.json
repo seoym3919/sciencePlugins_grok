@@ -53,7 +53,7 @@
       "name": "totalrecall",
       "source": "./totalRecall_claude",
       "description": "One masterMemory for Claude Code: collects every Claude memory on the machine, distils it into essential memory per topic with provenance, draws hierarchical mindmaps (Markdown + Mermaid and one offline HTML page), and recalls the matching topics on the first prompt of a session.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }
